@@ -64,6 +64,7 @@ import org.akanework.gramophone.logic.setMediaItemsWithTitle
 import org.akanework.gramophone.ui.MainActivity
 import org.akanework.gramophone.ui.adapters.ViewPager2Adapter
 import org.akanework.gramophone.ui.components.PlayerBottomSheet
+import org.akanework.gramophone.ui.fragments.recap.RecapActivity
 import org.akanework.gramophone.ui.fragments.settings.MainSettingsActivity
 import org.nift4.mediastorecompat.MediaStoreCompat
 
@@ -204,6 +205,10 @@ class ViewPagerFragment : BaseFragment(true) {
                             }
                         }
                     }
+                }
+
+                R.id.recap -> {
+                    activity.startActivity(Intent(activity, RecapActivity::class.java))
                 }
 
                 R.id.settings -> {

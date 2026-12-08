@@ -115,6 +115,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.guava.await
 import org.akanework.gramophone.R
+import org.akanework.gramophone.logic.recap.RecapRecorder
 import org.akanework.gramophone.logic.toMediaStoreId
 import org.akanework.gramophone.logic.ui.MeiZuLyricsMediaNotificationProvider
 import org.akanework.gramophone.logic.ui.isManualNotificationUpdate
@@ -195,6 +196,21 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
 
         const val SERVICE_QB_AGE = "qb_age"
 
+        /**
+         * How often the listening session is written to the database.
+         */
+        private const val RECAP_CHECKPOINT_INTERVAL_MS = 60_000L
+
+        /**
+         * How often the playback position is sampled.
+         */
+        private const val RECAP_PROGRESS_INTERVAL_MS = 1_000L
+
+        /**
+         * The largest position jump that is still counted as listening time.
+         */
+        private const val RECAP_MAX_PROGRESS_STEP_MS = 5_000L
+
         var instanceForWidgetAndLyricsOnly: GramophonePlaybackService? = null
     }
 
@@ -256,6 +272,66 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
     private val lastPlaylistLoaded = CompletableDeferred<Unit>()
     private val lyricsFetcher = CoroutineScope(Dispatchers.IO.limitedParallelism(1))
     private val bitrateFetcher = CoroutineScope(Dispatchers.IO.limitedParallelism(1))
+
+    /**
+     * Records the listening history for the recap. It is only active when the user opted in
+     * and the hide mode is off.
+     */
+    private lateinit var recapRecorder: RecapRecorder
+
+    /**
+     * The position of the last progress update, used to calculate how much was listened to.
+     */
+    private var recapLastPosition = 0L
+
+    /**
+     * Whether the player was playing at the last progress update.
+     */
+    private var recapWasPlaying = false
+
+    /**
+     * Writes the current listening session to the database every minute, so that the data
+     * survives an unexpected crash of the app.
+     */
+    private val recapCheckpointRunnable = object : Runnable {
+        override fun run() {
+            handler.postDelayed(this, RECAP_CHECKPOINT_INTERVAL_MS)
+            if (!::recapRecorder.isInitialized) return
+            recapRecorder.checkpoint()
+        }
+    }
+
+    /**
+     * Samples the playback position, so that the listened time can be calculated.
+     */
+    private val recapProgressRunnable = object : Runnable {
+        override fun run() {
+            handler.postDelayed(this, RECAP_PROGRESS_INTERVAL_MS)
+            updateRecapProgress()
+        }
+    }
+
+    /**
+     * Adds the time that was listened to since the last sample to the current session.
+     *
+     * The position is used instead of the wall clock, so that seeking does not count as
+     * listening time and so that time the app spent suspended is not counted either.
+     */
+    private fun updateRecapProgress() {
+        if (!::recapRecorder.isInitialized) return
+        val player = controller ?: return
+        val isPlaying = player.isPlaying
+        val position = player.currentPosition
+        if (recapWasPlaying && isPlaying) {
+            val delta = position - recapLastPosition
+            // A jump of more than a few seconds means the user seeked.
+            if (delta in 0..RECAP_MAX_PROGRESS_STEP_MS) {
+                recapRecorder.onProgress(delta)
+            }
+        }
+        recapWasPlaying = isPlaying
+        recapLastPosition = position
+    }
 
     private fun getRepeatCommand() =
         when (controller!!.repeatMode) {
@@ -730,6 +806,8 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
                 }
             }
         }
+        recapRecorder = RecapRecorder(this)
+        handler.postDelayed(recapCheckpointRunnable, RECAP_CHECKPOINT_INTERVAL_MS)
         Log.i(TAG, "-onCreate()")
     }
 
@@ -865,6 +943,12 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
         // Important: this must happen before sending stop() as that changes state ENDED -> IDLE.
         // Use the blocking variant: the process may be killed right after onDestroy returns.
         lastPlayedManager.saveNow()
+        handler.removeCallbacks(recapCheckpointRunnable)
+        handler.removeCallbacks(recapProgressRunnable)
+        if (::recapRecorder.isInitialized) {
+            recapRecorder.finish()
+            recapRecorder.shutdown()
+        }
         scope.cancel()
         endedWorkaroundPlayer!!.stop()
         handler.removeCallbacks(timer)
@@ -1636,6 +1720,20 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
         lastSentNotificationLyric = null
         lastSentHighlightedLyric = null
 
+        // The recap counts one session per played song.
+        if (::recapRecorder.isInitialized) {
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                // The song was played to its end.
+                recapRecorder.onCompleted()
+            }
+            recapRecorder.onMediaItemChanged(
+                mediaItem,
+                mediaItem?.mediaMetadata?.durationMs
+            )
+            recapWasPlaying = false
+            recapLastPosition = 0L
+        }
+
         // reshuffle queue when shuffle AND repeat all are enabled
         val player = endedWorkaroundPlayer
         if (player != null && player.currentMediaItemIndex == player.exoPlayer.shuffleOrder.lastIndex &&
@@ -1696,6 +1794,19 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
         handler.removeCallbacks(periodicQueueSave)
         if (isPlaying) {
             handler.postDelayed(periodicQueueSave, 60_000L)
+        }
+        if (::recapRecorder.isInitialized) {
+            if (!isPlaying) {
+                // The song was paused: remember the position so that the time before the
+                // pause is not counted twice, and write the session so far.
+                updateRecapProgress()
+                recapRecorder.checkpoint()
+            } else {
+                recapWasPlaying = false
+                recapLastPosition = controller?.currentPosition ?: 0L
+                handler.removeCallbacks(recapProgressRunnable)
+                handler.postDelayed(recapProgressRunnable, RECAP_PROGRESS_INTERVAL_MS)
+            }
         }
     }
 
