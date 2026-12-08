@@ -137,8 +137,12 @@ class GramophoneApplication : Application(), SingletonImageLoader.Factory,
                             it.permitDiskReads()
                         else it
                     }
+                    // Do not use penaltyDialog(): several OEM system services (for example the
+                    // memory boost helper on HyperOS) do disk I/O inside startActivity and
+                    // requestPermissions, and StrictMode blames the calling app for it. That is
+                    // not actionable and only blocks the app with a system dialog, so violations
+                    // are logged instead.
                     .penaltyLog()
-                    .penaltyDialog()
                     .build()
             )
             StrictMode.setVmPolicy(
