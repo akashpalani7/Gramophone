@@ -132,7 +132,7 @@
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_vertical"
                     android:fontFamily="sans-serif"
-                    android:text="@string/dialog_artist"
+                    android:text="@string/dialog_singers"
                     android:textColor="?colorPrimary"
                     android:textSize="17sp"
                     app:textFontWeight="500" />
