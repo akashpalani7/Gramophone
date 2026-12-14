@@ -52,7 +52,8 @@ object RecapShareImage {
     const val PAGE_SONGS = 1
     const val PAGE_ARTISTS = 2
     const val PAGE_GENRES = 3
-    const val PAGE_COUNT = 4
+    const val PAGE_COMPOSERS = 4
+    const val PAGE_COUNT = 5
 
     private const val WIDTH = 1080
     private const val HEIGHT = 1920
@@ -105,6 +106,7 @@ object RecapShareImage {
         PAGE_HERO -> gradientColors(period)
         PAGE_SONGS -> intArrayOf(0xFF00B36B.toInt(), 0xFF00593F.toInt())
         PAGE_ARTISTS -> intArrayOf(0xFFF0563C.toInt(), 0xFF8E0E4B.toInt())
+        PAGE_COMPOSERS -> intArrayOf(0xFF3D5AFE.toInt(), 0xFF0D1B5E.toInt())
         else -> intArrayOf(0xFF9B36E8.toInt(), 0xFF3F0A86.toInt())
     }
 
@@ -129,6 +131,7 @@ object RecapShareImage {
             PAGE_HERO -> drawHero(canvas, context, period, summary, bold, black, regular)
             PAGE_SONGS -> drawSongs(canvas, context, summary, bold, regular)
             PAGE_ARTISTS -> drawArtists(canvas, context, summary, bold, regular)
+            PAGE_COMPOSERS -> drawComposers(canvas, context, summary, bold, regular)
             else -> drawGenres(canvas, context, summary, bold, regular)
         }
 
@@ -353,6 +356,40 @@ object RecapShareImage {
             drawEllipsized(
                 canvas,
                 artist.name.ifBlank { context.getString(R.string.recap_unknown_artist) },
+                PADDING + 120f, y,
+                paint(46f, bold, 0xFFFFFFFF.toInt()),
+                WIDTH - PADDING - playsPaint.measureText(plays) - PADDING - 120f - 24f
+            )
+            canvas.drawText(plays, WIDTH - PADDING - playsPaint.measureText(plays), y, playsPaint)
+            y += 210f
+        }
+    }
+
+    private fun drawComposers(
+        canvas: Canvas,
+        context: Context,
+        summary: RecapSummary,
+        bold: Typeface,
+        regular: Typeface,
+    ) {
+        var y = 300f
+        canvas.drawText(
+            context.getString(R.string.recap_top_composers),
+            PADDING, y,
+            paint(58f, bold, 0xFFFFFFFF.toInt())
+        )
+        y += 140f
+        for ((index, composer) in summary.topComposers.take(5).withIndex()) {
+            canvas.drawText(
+                "${index + 1}",
+                PADDING, y,
+                paint(68f, bold, 0x66FFFFFF.toInt())
+            )
+            val plays = context.getString(R.string.recap_plays, composer.plays)
+            val playsPaint = paint(28f, bold, 0xE6FFFFFF.toInt())
+            drawEllipsized(
+                canvas,
+                composer.name.ifBlank { context.getString(R.string.recap_unknown_artist) },
                 PADDING + 120f, y,
                 paint(46f, bold, 0xFFFFFFFF.toInt()),
                 WIDTH - PADDING - playsPaint.measureText(plays) - PADDING - 120f - 24f

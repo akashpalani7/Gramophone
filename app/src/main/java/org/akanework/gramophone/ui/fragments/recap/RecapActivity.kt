@@ -283,6 +283,7 @@ private fun RecapScreen(initialPeriod: RecapPeriod, onBack: () -> Unit) {
                             RecapShareImage.PAGE_HERO -> HeroPage(period, current)
                             RecapShareImage.PAGE_SONGS -> SongsPage(current)
                             RecapShareImage.PAGE_ARTISTS -> ArtistsPage(current)
+                            RecapShareImage.PAGE_COMPOSERS -> ComposersPage(current)
                             else -> GenresPage(current)
                         }
                     }
@@ -574,6 +575,22 @@ private fun ArtistRow(rank: Int, artist: RecapArtistStat) {
             style = MaterialTheme.typography.labelLarge,
             color = Color.White.copy(alpha = 0.9f)
         )
+    }
+}
+
+@Composable
+private fun ComposersPage(summary: RecapSummary) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        item {
+            PageTitle(stringResource(R.string.recap_top_composers))
+        }
+        itemsIndexed(summary.topComposers, key = { _, item -> item.name }) { index, composer ->
+            ArtistRow(index + 1, composer)
+        }
     }
 }
 

@@ -56,6 +56,7 @@ object RecapBackup {
     private const val SESSION_ARTIST = "artist"
     private const val SESSION_ALBUM = "album"
     private const val SESSION_GENRE = "genre"
+    private const val SESSION_COMPOSER = "composer"
     private const val SESSION_STARTED_AT = "startedAt"
     private const val SESSION_ENDED_AT = "endedAt"
     private const val SESSION_MS_PLAYED = "msPlayed"
@@ -143,6 +144,7 @@ object RecapBackup {
                     put(SESSION_ARTIST, session.artist)
                     put(SESSION_ALBUM, session.album)
                     put(SESSION_GENRE, session.genre)
+                    put(SESSION_COMPOSER, session.composer)
                     put(SESSION_STARTED_AT, session.startedAt)
                     put(SESSION_ENDED_AT, session.endedAt)
                     put(SESSION_MS_PLAYED, session.msPlayed)
@@ -178,6 +180,7 @@ object RecapBackup {
                     artist = item.optString(SESSION_ARTIST),
                     album = item.optString(SESSION_ALBUM),
                     genre = item.optString(SESSION_GENRE),
+                    composer = item.optString(SESSION_COMPOSER),
                     startedAt = item.optLong(SESSION_STARTED_AT),
                     endedAt = item.optLong(SESSION_ENDED_AT),
                     msPlayed = item.optLong(SESSION_MS_PLAYED),
