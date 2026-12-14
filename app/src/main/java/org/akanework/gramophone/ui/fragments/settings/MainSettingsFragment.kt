@@ -17,9 +17,12 @@
 
 package org.akanework.gramophone.ui.fragments.settings
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.preference.Preference
+import org.akanework.gramophone.BuildConfig
 import org.akanework.gramophone.R
+import org.akanework.gramophone.ui.fragments.BatchTagFixActivity
 import org.akanework.gramophone.ui.fragments.BasePreferenceFragment
 import org.akanework.gramophone.ui.fragments.BaseSettingsActivity
 
@@ -30,6 +33,8 @@ class MainSettingsActivity : BaseSettingsActivity(
 class MainSettingsFragment : BasePreferenceFragment() {
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.settings_top, rootKey)
+        // Local tooling: applies an approved metadata fix from the app's files. Debug only.
+        findPreference<Preference>("batch_tag_fix")?.isVisible = BuildConfig.DEBUG
     }
 
     override fun onPreferenceTreeClick(preference: Preference): Boolean {
@@ -60,6 +65,10 @@ class MainSettingsFragment : BasePreferenceFragment() {
 
             "personalization" -> {
                 startActivity(RecapSettingsActivity::class.java)
+            }
+
+            "batch_tag_fix" -> {
+                startActivity(Intent(requireContext(), BatchTagFixActivity::class.java))
             }
         }
         return super.onPreferenceTreeClick(preference)

@@ -186,6 +186,34 @@ class RecapRepository(context: Context) : Closeable {
         database.writableDatabase.delete(RecapDatabase.TABLE_SESSIONS, null, null)
     }
 
+    /**
+     * Rewrites the stored metadata snapshots from the current library.
+     *
+     * The recap screen already resolves the live library, but the stored sessions (and therefore
+     * the JSON backup) keep the text from the moment the song was played. After a batch metadata
+     * fix this refreshes them, so the corrected names are kept even when a song is removed later.
+     */
+    fun refreshMetadata(resolver: (mediaId: String?) -> ResolvedSong?) {
+        for (session in getAllSessions()) {
+            val resolved = resolver(session.mediaId) ?: continue
+            if (resolved.title == session.title &&
+                resolved.artist == session.artist &&
+                resolved.album == session.album &&
+                resolved.genre == session.genre
+            ) {
+                continue
+            }
+            saveSession(
+                session.copy(
+                    title = resolved.title.ifBlank { session.title },
+                    artist = resolved.artist.ifBlank { session.artist },
+                    album = resolved.album.ifBlank { session.album },
+                    genre = resolved.genre.ifBlank { session.genre },
+                )
+            )
+        }
+    }
+
     override fun close() {
         database.close()
     }

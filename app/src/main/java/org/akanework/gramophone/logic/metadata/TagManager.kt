@@ -179,6 +179,109 @@ object TagManager {
     }
 
     /**
+     * A partial change to the tags. A null field is left untouched, so a batch fix can change the
+     * title, artist, album, composer and year without touching the genre, track number or the
+     * comment.
+     */
+    data class SongMetadataPatch(
+        val title: String? = null,
+        val artist: String? = null,
+        val album: String? = null,
+        val composer: String? = null,
+        val year: String? = null,
+    )
+
+    /**
+     * Writes only the fields of [patch] that are not null. The audio stream is copied byte for
+     * byte, exactly like [write], so no quality is lost.
+     */
+    suspend fun writePartial(
+        context: Context,
+        contentUri: Uri,
+        file: File?,
+        patch: SongMetadataPatch,
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        val extension = file?.extension?.lowercase()?.takeIf { it in supportedExtensions }
+            ?: extensionForMime(context.contentResolver.getType(contentUri))
+            ?: return@withContext Result.failure(
+                IllegalArgumentException("Unsupported or unknown audio format")
+            )
+        try {
+            if (canWriteDirectly(file)) {
+                applyPatch(file!!, patch)
+                updateMediaStorePatch(context, contentUri, patch)
+                rescan(context, contentUri, file)
+                return@withContext Result.success(Unit)
+            }
+            val temp = File.createTempFile("gramophone_patch_", ".$extension", context.cacheDir)
+            try {
+                context.contentResolver.openInputStream(contentUri)?.use { input ->
+                    temp.outputStream().use { output -> input.copyTo(output) }
+                } ?: return@withContext Result.failure(
+                    IllegalStateException("Could not open the audio file for reading")
+                )
+                if (temp.length() == 0L) {
+                    return@withContext Result.failure(
+                        IllegalStateException("The downloaded copy of the audio file is empty")
+                    )
+                }
+                applyPatch(temp, patch)
+                context.contentResolver.openOutputStream(contentUri, "wt")?.use { output ->
+                    temp.inputStream().use { input -> input.copyTo(output) }
+                } ?: return@withContext Result.failure(
+                    IllegalStateException("Could not open the audio file for writing")
+                )
+                updateMediaStorePatch(context, contentUri, patch)
+                rescan(context, contentUri, file)
+                Result.success(Unit)
+            } finally {
+                temp.delete()
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "failed to patch tags of $contentUri", e)
+            Result.failure(e)
+        }
+    }
+
+    private fun applyPatch(file: File, patch: SongMetadataPatch) {
+        val audioFile = AudioFileIO.read(file)
+        val tag = audioFile.getTagOrCreateAndSetDefault()
+        patch.title?.let { safeSet(tag, FieldKey.TITLE, it.trim(), deleteWhenEmpty = false) }
+        patch.artist?.let { safeSet(tag, FieldKey.ARTIST, it.trim()) }
+        patch.album?.let { safeSet(tag, FieldKey.ALBUM, it.trim()) }
+        patch.composer?.let { safeSet(tag, FieldKey.COMPOSER, it.trim()) }
+        patch.year?.let { safeSet(tag, FieldKey.YEAR, it.trim()) }
+        AudioFileIO.write(audioFile)
+    }
+
+    private fun updateMediaStorePatch(context: Context, uri: Uri, patch: SongMetadataPatch) {
+        val values = ContentValues()
+        patch.title?.let { values.put(MediaStore.Audio.Media.TITLE, it.trim()) }
+        patch.artist?.let {
+            values.put(
+                MediaStore.Audio.Media.ARTIST,
+                it.trim().ifEmpty { MediaStore.UNKNOWN_STRING }
+            )
+        }
+        patch.album?.let {
+            values.put(
+                MediaStore.Audio.Media.ALBUM,
+                it.trim().ifEmpty { MediaStore.UNKNOWN_STRING }
+            )
+        }
+        patch.composer?.let {
+            values.put(MediaStore.Audio.Media.COMPOSER, it.trim().ifEmpty { null })
+        }
+        patch.year?.let { values.put(MediaStore.Audio.Media.YEAR, it.trim().toIntOrNull()) }
+        if (values.size() == 0) return
+        try {
+            context.contentResolver.update(uri, values, null, null)
+        } catch (e: Exception) {
+            Log.w(TAG, "failed to update MediaStore row for $uri", e)
+        }
+    }
+
+    /**
      * Decodes, downsizes and re-encodes picked artwork. Only the image is re-encoded; the audio
      * is never touched.
      */

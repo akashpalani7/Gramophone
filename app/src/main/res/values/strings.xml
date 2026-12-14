@@ -1493,4 +1493,28 @@ supporting local search. This string is displayed in the search bar when using G
     <string name="metadata_health_empty">Every song has its information filled in.</string>
     <!-- Content description of the button that opens the metadata editor of a song -->
     <string name="metadata_health_edit">Edit information</string>
+    <!-- Debug-only tool that applies an approved batch metadata fix from a file -->
+    <string name="batch_tag_fix_title">Batch metadata fix</string>
+    <!-- Summary of the debug-only batch metadata fix entry in the settings -->
+    <string name="batch_tag_fix_summary">Debug only: apply the approved metadata fix from the app\'s files</string>
+    <!-- Button that starts the batch metadata fix -->
+    <string name="batch_tag_fix_apply">Apply</string>
+    <!-- Shown when the batch metadata fix file is missing -->
+    <string name="batch_tag_fix_no_file">No fix.json found in the app\'s files.</string>
+    <!-- Shown before the batch metadata fix starts. %1$d is the number of songs -->
+    <string name="batch_tag_fix_count">%1$d songs ready to fix</string>
+    <!-- Shown when the preview is truncated. %1$d is the number of hidden rows -->
+    <string name="batch_tag_fix_more">… and %1$d more</string>
+    <!-- Shown when the batch metadata fix starts. %1$d is the number of songs -->
+    <string name="batch_tag_fix_started">Applying %1$d changes…</string>
+    <!-- Progress of the batch metadata fix. %1$d done, %2$d total -->
+    <string name="batch_tag_fix_progress">%1$d / %2$d</string>
+    <!-- Result of the batch metadata fix. %1$d updated, %2$d failed -->
+    <string name="batch_tag_fix_done">Done: %1$d updated, %2$d failed</string>
+    <!-- Error of the batch metadata fix. %1$s is the reason -->
+    <string name="batch_tag_fix_failed">Failed: %1$s</string>
+    <!-- Shown when the user denies the write permission for the batch metadata fix -->
+    <string name="batch_tag_fix_denied">The write permission was denied.</string>
+    <!-- Shown while the library and recap are reloaded after the batch metadata fix -->
+    <string name="batch_tag_fix_refreshing">Refreshing the library and the recap…</string>
 </resources>

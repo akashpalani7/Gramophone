@@ -75,4 +75,12 @@
         android:summary="@string/settings_about_gramophone"
         android:title="@string/settings_about_app" />
 
+    <Preference
+        android:icon="@drawable/ic_edit"
+        android:key="batch_tag_fix"
+        android:layout="@layout/preference_basic"
+        android:summary="@string/batch_tag_fix_summary"
+        android:title="@string/batch_tag_fix_title"
+        app:isPreferenceVisible="false" />
+
 </PreferenceScreen>
