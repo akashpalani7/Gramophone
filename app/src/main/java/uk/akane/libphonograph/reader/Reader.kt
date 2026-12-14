@@ -509,6 +509,34 @@ internal object Reader {
             }
         }
 
+        // An artist page should list everything the person worked on, not only the songs where
+        // the artist tag happens to be that exact string. Every song is therefore added to the
+        // artist entries of the names in its artist tag, and to the entries of its album artist
+        // and composer when that name already has a page. This is what makes a music director's
+        // page show songs that were sung by somebody else, and what merges "A & B" credits.
+        if (artistMap != null && artistMap.isNotEmpty() && songs.isNotEmpty()) {
+            val artistsByName = HashMap<String, Artist>(artistMap.size)
+            for (artistItem in artistMap.values) {
+                for (name in splitArtistNames(artistItem.title)) {
+                    artistsByName.putIfAbsent(normalizeArtistName(name), artistItem)
+                }
+            }
+            for (song in songs) {
+                val metadata = song.mediaMetadata
+                val names = ArrayList<String>(6)
+                splitArtistNames(metadata.artist?.toString()).forEach { names.add(it) }
+                splitArtistNames(metadata.albumArtist?.toString()).forEach { names.add(it) }
+                splitArtistNames(metadata.composer?.toString()).forEach { names.add(it) }
+                for (name in names) {
+                    val target = artistsByName[normalizeArtistName(name)] ?: continue
+                    val list = target.songList as MutableList<MediaItem>
+                    if (list.none { it.mediaId == song.mediaId }) {
+                        list.add(song)
+                    }
+                }
+            }
+        }
+
         // Parse all the lists.
         val albumList = albumMap?.values?.onEach {
             if (it.albumArtistId != null || it.albumArtist != null)
@@ -981,3 +1009,31 @@ internal object Reader {
         return Pair(playlists, foundPlaylistContent)
     }
 }
+
+/**
+ * Splits an artist tag that contains several names, e.g. "A, B", "A & B" or "A feat. B".
+ */
+private val ARTIST_NAME_SPLIT = Regex(
+    "\\s*(?:,|&|feat\\.?|ft\\.?|featuring)\\s*", RegexOption.IGNORE_CASE
+)
+
+private fun splitArtistNames(raw: String?): List<String> {
+    if (raw.isNullOrBlank()) return emptyList()
+    val result = ArrayList<String>(2)
+    for (part in ARTIST_NAME_SPLIT.split(raw)) {
+        val name = part.trim()
+            .trim('(', '[', '{', '"', '\'')
+            .trimEnd(')', ']', '}', '"', '\'', '.', ';', ' ', '-', '–', '—')
+        if (name.isNotEmpty() && !name.equals("<unknown>", ignoreCase = true)) {
+            result.add(name)
+        }
+    }
+    return result
+}
+
+/**
+ * A key that treats different spellings of the same artist as equal, so "A.R. Rahman" and
+ * "A.R.Rahman" both become "arrahman".
+ */
+private fun normalizeArtistName(raw: String): String =
+    raw.lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "")
