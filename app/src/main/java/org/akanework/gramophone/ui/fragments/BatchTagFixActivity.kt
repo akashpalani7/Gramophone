@@ -217,6 +217,7 @@ class BatchTagFixActivity : BaseActivity() {
                             albumArtist = metadata.albumArtist?.toString().orEmpty(),
                             album = metadata.albumTitle?.toString().orEmpty(),
                             genre = metadata.genre?.toString().orEmpty(),
+                            composer = metadata.composer?.toString().orEmpty(),
                             artworkUri = metadata.artworkUri,
                         )
                     }
