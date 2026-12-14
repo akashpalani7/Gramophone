@@ -379,8 +379,15 @@ class FullBottomSheet
 
         bottomSheetFullSubtitle.setOnClickListener {
             minimize?.invoke()
+            val metadata = instance?.currentMediaItem?.mediaMetadata
+            val director = metadata?.composer?.toString()?.takeIf { it.isNotBlank() }
             activity.startFragment(ArtistSubFragment()) {
-                putString("Id", instance?.currentMediaItem?.mediaMetadata?.artistId?.toString())
+                if (director != null) {
+                    // The subtitle shows the music director, so open their page by name.
+                    putString("Name", director)
+                } else {
+                    putString("Id", metadata?.artistId?.toString())
+                }
                 putInt("Item", R.id.artist)
             }
         }
@@ -1442,7 +1449,9 @@ class FullBottomSheet
                 skipAnimation = firstTime
             )
             bottomSheetFullSubtitle.setTextAnimation(
-                mediaItem?.mediaMetadata?.artist ?: context.getString(R.string.unknown_artist),
+                mediaItem?.mediaMetadata?.composer?.toString()?.takeIf { it.isNotBlank() }
+                    ?: mediaItem?.mediaMetadata?.artist
+                    ?: context.getString(R.string.unknown_artist),
                 skipAnimation = firstTime
             )
             updateDuration()

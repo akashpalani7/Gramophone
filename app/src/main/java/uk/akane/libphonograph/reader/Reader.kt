@@ -1035,5 +1035,5 @@ private fun splitArtistNames(raw: String?): List<String> {
  * A key that treats different spellings of the same artist as equal, so "A.R. Rahman" and
  * "A.R.Rahman" both become "arrahman".
  */
-private fun normalizeArtistName(raw: String): String =
+internal fun normalizeArtistName(raw: String): String =
     raw.lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "")

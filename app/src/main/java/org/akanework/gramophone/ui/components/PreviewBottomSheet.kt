@@ -124,7 +124,8 @@ class PreviewBottomSheet(
             }
             bottomSheetPreviewTitle.text = mediaItem?.mediaMetadata?.title
             bottomSheetPreviewSubtitle.text =
-                mediaItem?.mediaMetadata?.artist ?: context.getString(R.string.unknown_artist)
+                mediaItem?.mediaMetadata?.composer?.toString()?.takeIf { it.isNotBlank() }
+                    ?: mediaItem?.mediaMetadata?.artist ?: context.getString(R.string.unknown_artist)
         } else {
             bottomSheetPreviewCover.dispose()
         }
