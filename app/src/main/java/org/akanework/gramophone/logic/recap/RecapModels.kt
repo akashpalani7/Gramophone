@@ -39,6 +39,8 @@ data class RecapSession(
     val msPlayed: Long,
     val durationMs: Long?,
     val completed: Boolean,
+    /** Music director. Empty for sessions recorded before this field existed. */
+    val composer: String = "",
 ) {
     /**
      * A session counts as a play when at least 30 seconds were listened to and either the song

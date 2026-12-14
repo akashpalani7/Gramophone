@@ -37,6 +37,7 @@ data class ResolvedSong(
     val albumArtist: String,
     val album: String,
     val genre: String,
+    val composer: String,
     val artworkUri: Uri?,
 )
 
@@ -75,6 +76,7 @@ data class RecapSummary(
     val topSongs: List<RecapSongStat> = emptyList(),
     val topArtists: List<RecapArtistStat> = emptyList(),
     val topGenres: List<RecapGenreStat> = emptyList(),
+    val topComposers: List<RecapArtistStat> = emptyList(),
     val daily: List<RecapDayStat> = emptyList(),
 ) {
     val totalHours: Double
@@ -119,6 +121,7 @@ class RecapRepository(context: Context) : Closeable {
             put(RecapDatabase.COLUMN_ARTIST, session.artist)
             put(RecapDatabase.COLUMN_ALBUM, session.album)
             put(RecapDatabase.COLUMN_GENRE, session.genre)
+            put(RecapDatabase.COLUMN_COMPOSER, session.composer)
             put(RecapDatabase.COLUMN_STARTED_AT, session.startedAt)
             put(RecapDatabase.COLUMN_ENDED_AT, session.endedAt)
             put(RecapDatabase.COLUMN_MS_PLAYED, session.msPlayed)
@@ -226,6 +229,7 @@ class RecapRepository(context: Context) : Closeable {
         artist = getStringOrNull(RecapDatabase.COLUMN_ARTIST).orEmpty(),
         album = getStringOrNull(RecapDatabase.COLUMN_ALBUM).orEmpty(),
         genre = getStringOrNull(RecapDatabase.COLUMN_GENRE).orEmpty(),
+        composer = getStringOrNull(RecapDatabase.COLUMN_COMPOSER).orEmpty(),
         startedAt = getLong(getColumnIndexOrThrow(RecapDatabase.COLUMN_STARTED_AT)),
         endedAt = getLong(getColumnIndexOrThrow(RecapDatabase.COLUMN_ENDED_AT)),
         msPlayed = getLong(getColumnIndexOrThrow(RecapDatabase.COLUMN_MS_PLAYED)),
@@ -262,6 +266,7 @@ class RecapRepository(context: Context) : Closeable {
             val songs = LinkedHashMap<String, RecapSongStat>()
             val artists = LinkedHashMap<String, RecapArtistStat>()
             val genres = LinkedHashMap<String, RecapGenreStat>()
+            val composers = LinkedHashMap<String, RecapArtistStat>()
             val days = LinkedHashMap<Long, RecapDayStat>()
             for (session in sessions) {
                 val resolved = resolver?.invoke(session)
@@ -274,6 +279,8 @@ class RecapRepository(context: Context) : Closeable {
                 val album = resolved?.album?.takeIf { it.isNotBlank() } ?: session.album
                 val genre = resolved?.genre?.takeIf { it.isNotBlank() }
                     ?: session.genre.takeIf { it.isNotBlank() } ?: ""
+                val composer = resolved?.composer?.takeIf { it.isNotBlank() }
+                    ?: session.composer.takeIf { it.isNotBlank() } ?: ""
                 val artworkUri = resolved?.artworkUri
                 val key = session.mediaId ?: session.path ?: "$artist/$album/$title"
                 val isPlay = session.countsAsPlay()
@@ -315,6 +322,23 @@ class RecapRepository(context: Context) : Closeable {
                                 cleanArtistName(rawName)
                             } else {
                                 existingArtist.name
+                            },
+                        )
+                    }
+                    for (rawName in splitArtistNames(composer)) {
+                        val key = artistKey(rawName)
+                        val existingComposer = composers[key]
+                        composers[key] = if (existingComposer == null) RecapArtistStat(
+                            name = cleanArtistName(rawName),
+                            plays = 1,
+                            msPlayed = session.msPlayed,
+                        ) else existingComposer.copy(
+                            plays = existingComposer.plays + 1,
+                            msPlayed = existingComposer.msPlayed + session.msPlayed,
+                            name = if (displayScore(rawName) > displayScore(existingComposer.name)) {
+                                cleanArtistName(rawName)
+                            } else {
+                                existingComposer.name
                             },
                         )
                     }
@@ -362,6 +386,11 @@ class RecapRepository(context: Context) : Closeable {
                 ).take(RecapSummary.TOP_COUNT),
                 topGenres = genres.values.sortedWith(
                     compareByDescending<RecapGenreStat> { it.plays }
+                        .thenByDescending { it.msPlayed }
+                        .thenBy { it.name.lowercase() }
+                ).take(RecapSummary.TOP_COUNT),
+                topComposers = composers.values.sortedWith(
+                    compareByDescending<RecapArtistStat> { it.plays }
                         .thenByDescending { it.msPlayed }
                         .thenBy { it.name.lowercase() }
                 ).take(RecapSummary.TOP_COUNT),
@@ -458,6 +487,7 @@ class RecapRepository(context: Context) : Closeable {
                     albumArtist = metadata.albumArtist?.toString().orEmpty(),
                     album = metadata.albumTitle?.toString().orEmpty(),
                     genre = metadata.genre?.toString().orEmpty(),
+                    composer = metadata.composer?.toString().orEmpty(),
                     artworkUri = metadata.artworkUri,
                 )
             }

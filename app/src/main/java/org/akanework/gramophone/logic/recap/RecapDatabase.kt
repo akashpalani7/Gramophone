@@ -31,7 +31,7 @@ class RecapDatabase(context: Context) :
 
     companion object {
         const val DATABASE_NAME = "gramophone_recap.db"
-        const val DATABASE_VERSION = 1
+        const val DATABASE_VERSION = 2
 
         const val TABLE_SESSIONS = "sessions"
         const val COLUMN_UUID = "uuid"
@@ -41,6 +41,7 @@ class RecapDatabase(context: Context) :
         const val COLUMN_ARTIST = "artist"
         const val COLUMN_ALBUM = "album"
         const val COLUMN_GENRE = "genre"
+        const val COLUMN_COMPOSER = "composer"
         const val COLUMN_STARTED_AT = "started_at"
         const val COLUMN_ENDED_AT = "ended_at"
         const val COLUMN_MS_PLAYED = "ms_played"
@@ -59,6 +60,7 @@ class RecapDatabase(context: Context) :
                 $COLUMN_ARTIST TEXT NOT NULL DEFAULT '',
                 $COLUMN_ALBUM TEXT NOT NULL DEFAULT '',
                 $COLUMN_GENRE TEXT NOT NULL DEFAULT '',
+                $COLUMN_COMPOSER TEXT NOT NULL DEFAULT '',
                 $COLUMN_STARTED_AT INTEGER NOT NULL,
                 $COLUMN_ENDED_AT INTEGER NOT NULL,
                 $COLUMN_MS_PLAYED INTEGER NOT NULL DEFAULT 0,
@@ -79,7 +81,18 @@ class RecapDatabase(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // The recap data is not precious enough to migrate: it is recreated from scratch.
+        if (oldVersion < 2) {
+            // Keep the existing history and add the music director column.
+            db.execSQL(
+                "ALTER TABLE $TABLE_SESSIONS ADD COLUMN $COLUMN_COMPOSER TEXT NOT NULL DEFAULT ''"
+            )
+            if (oldVersion < 1) {
+                db.execSQL("DROP TABLE IF EXISTS $TABLE_SESSIONS")
+                onCreate(db)
+            }
+            return
+        }
+        // The recap data is not precious enough to migrate further: recreate it from scratch.
         db.execSQL("DROP TABLE IF EXISTS $TABLE_SESSIONS")
         onCreate(db)
     }

@@ -397,6 +397,8 @@
     <string name="recap_top_songs">Top songs</string>
     <!-- Recap: heading of the list of the most played artists -->
     <string name="recap_top_artists">Top artists</string>
+    <!-- Recap: heading of the list of the most played music directors -->
+    <string name="recap_top_composers">Top music directors</string>
     <!-- Recap: heading of the list of the most played genres -->
     <string name="recap_top_genres">Top genres</string>
     <!-- Recap: shown when there is no listening history for the selected period -->
