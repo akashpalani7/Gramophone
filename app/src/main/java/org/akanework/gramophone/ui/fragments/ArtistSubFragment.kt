@@ -36,6 +36,7 @@ import org.akanework.gramophone.logic.ui.DefaultItemHeightHelper
 import org.akanework.gramophone.logic.ui.MyRecyclerView
 import org.akanework.gramophone.ui.adapters.AlbumAdapter
 import org.akanework.gramophone.ui.adapters.SongAdapter
+import uk.akane.libphonograph.reader.normalizeArtistName
 
 /**
  * ArtistSubFragment:
@@ -66,13 +67,23 @@ class ArtistSubFragment : BaseFragment(true), PopupTextProvider {
         appBarLayout.enableEdgeToEdgePaddingListener()
 
         val id = requireArguments().getString("Id")?.toLong()
+        val name = requireArguments().getString("Name")
         val itemType = requireArguments().getInt("Item")
         recyclerView = rootView.findViewById(R.id.recyclerview)
 
         val item = mainActivity.reader.let {
             if (itemType == R.id.album_artist)
                 it.albumArtistListFlow else it.artistListFlow
-        }.map { it.find { it.id == id } }
+        }.map { list ->
+            if (!name.isNullOrBlank()) {
+                // Used when the now playing screen shows the music director: the artist entry is
+                // found by name, because MediaStore has no id for a composer-only credit.
+                val wanted = normalizeArtistName(name)
+                list.find { artist -> artist.title?.let { normalizeArtistName(it) == wanted } == true }
+            } else {
+                list.find { it.id == id }
+            }
+        }
         val title = item.map { it?.title ?: requireContext().getString(R.string.unknown_artist) }
         albumAdapter = AlbumAdapter(
             this, title, item.map { it?.albumList },
