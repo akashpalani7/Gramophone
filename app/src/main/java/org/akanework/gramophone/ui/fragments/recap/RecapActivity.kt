@@ -114,7 +114,8 @@ import kotlin.math.abs
  * The listening recap.
  *
  * A full screen, swipeable recap with one page for the listening time, the top songs, the top
- * artists and the top genres. Sharing always shares the page that is currently shown.
+ * artists, the top music directors and the top genres. Sharing always shares the page that is
+ * currently shown.
  */
 class RecapActivity : BaseComposeActivity() {
 
