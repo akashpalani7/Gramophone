@@ -114,7 +114,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:hint="@string/dialog_artist">
+                android:hint="@string/dialog_singers">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/artist"
@@ -253,7 +253,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:hint="@string/dialog_composer">
+                android:hint="@string/dialog_music_director">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/composer"

@@ -126,6 +126,8 @@
     <string name="dialog_title">Title</string>
     <!-- Shown next to song's artist's name in detail UI -->
     <string name="dialog_artist">Artist</string>
+    <!-- Hint of the artist field in the metadata editor: the people who sing the song -->
+    <string name="dialog_singers">Singers</string>
     <!-- Settings category about song filter, playing and other app behavior settings. Title -->
     <string name="settings_category_behavior">Behavior</string>
     <!-- Seconds slider in behavior settings to specify which length of songs is required to show up
@@ -307,6 +309,8 @@
     <string name="edit_metadata_remove_artwork">Remove cover</string>
     <!-- Label of the composer (music director) metadata field -->
     <string name="dialog_composer">Composer</string>
+    <!-- Hint of the composer field in the metadata editor: the music director of the song -->
+    <string name="dialog_music_director">Music director</string>
     <!-- Label of the comment metadata field -->
     <string name="dialog_comment">Comment</string>
     <!-- Shown in the metadata editor to explain that the audio itself is not modified -->
