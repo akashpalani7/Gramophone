@@ -58,6 +58,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -83,7 +84,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -509,10 +509,10 @@ private fun SongRow(rank: Int, song: RecapSongStat) {
                 )
             } else {
                 Icon(
-                    painter = painterResource(R.drawable.ic_default_cover),
+                    imageVector = Icons.Rounded.MusicNote,
                     contentDescription = null,
-                    tint = Color.Unspecified,
-                    modifier = Modifier.fillMaxSize()
+                    tint = Color.White.copy(alpha = 0.75f),
+                    modifier = Modifier.fillMaxSize(0.55f)
                 )
             }
         }
