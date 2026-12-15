@@ -10,6 +10,9 @@
 		tools:targetApi="s"
 		tools:replace="android:icon">
 		<activity
+			android:name="org.akanework.gramophone.ui.fragments.BatchTagFixActivity"
+			android:exported="false" />
+		<activity
 			android:name="org.akanework.gramophone.Reflections"
 			android:label="Reflections"
 			android:launchMode="singleInstance"

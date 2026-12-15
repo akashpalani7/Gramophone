@@ -22,7 +22,6 @@ import android.os.Bundle
 import androidx.preference.Preference
 import org.akanework.gramophone.BuildConfig
 import org.akanework.gramophone.R
-import org.akanework.gramophone.ui.fragments.BatchTagFixActivity
 import org.akanework.gramophone.ui.fragments.BasePreferenceFragment
 import org.akanework.gramophone.ui.fragments.BaseSettingsActivity
 
@@ -33,7 +32,7 @@ class MainSettingsActivity : BaseSettingsActivity(
 class MainSettingsFragment : BasePreferenceFragment() {
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.settings_top, rootKey)
-        // Local tooling: applies an approved metadata fix from the app's files. Debug only.
+        // The batch metadata fix is a local tool that only exists in the debug build.
         findPreference<Preference>("batch_tag_fix")?.isVisible = BuildConfig.DEBUG
     }
 
@@ -68,7 +67,16 @@ class MainSettingsFragment : BasePreferenceFragment() {
             }
 
             "batch_tag_fix" -> {
-                startActivity(Intent(requireContext(), BatchTagFixActivity::class.java))
+                // The activity is only compiled into the debug build; the entry is hidden
+                // everywhere else, so this is never reached in a release build.
+                if (BuildConfig.DEBUG) {
+                    startActivity(
+                        Intent().setClassName(
+                            requireContext(),
+                            "org.akanework.gramophone.ui.fragments.BatchTagFixActivity"
+                        )
+                    )
+                }
             }
         }
         return super.onPreferenceTreeClick(preference)

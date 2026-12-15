@@ -332,10 +332,6 @@
             android:exported="false" />
 
         <activity
-            android:name=".ui.fragments.BatchTagFixActivity"
-            android:exported="false" />
-
-        <activity
             android:name=".ui.fragments.settings.RecapSettingsActivity"
             android:exported="false" />
 
