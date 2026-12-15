@@ -157,10 +157,19 @@ private fun RecapScreen(initialPeriod: RecapPeriod, onBack: () -> Unit) {
                 context.gramophoneApplication.reader.pathMapFlow.first()
             }.getOrDefault(emptyMap())
             val resolver = RecapRepository.libraryResolver(idMap, pathMap)
-            val sessions = RecapRepository(context).use {
-                it.getSessions(period.bounds(System.currentTimeMillis()))
+            RecapRepository(context).use { repository ->
+                val sessions = repository.getSessions(period.bounds(System.currentTimeMillis()))
+                val local = RecapRepository.aggregate(sessions, resolver)
+                if (local.totalMs > 0L) {
+                    local
+                } else {
+                    // A restored summary backup has no dates; show it until this period has
+                    // new plays of its own.
+                    repository.importedSummary()?.let { imported ->
+                        RecapRepository.aggregate(emptyList(), null, imported)
+                    } ?: local
+                }
             }
-            RecapRepository.aggregate(sessions, resolver)
         }
         loading = false
         pagerState.scrollToPage(0)

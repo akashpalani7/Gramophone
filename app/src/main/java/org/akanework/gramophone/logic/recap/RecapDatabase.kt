@@ -31,7 +31,7 @@ class RecapDatabase(context: Context) :
 
     companion object {
         const val DATABASE_NAME = "gramophone_recap.db"
-        const val DATABASE_VERSION = 2
+        const val DATABASE_VERSION = 3
 
         const val TABLE_SESSIONS = "sessions"
         const val COLUMN_UUID = "uuid"
@@ -47,6 +47,16 @@ class RecapDatabase(context: Context) :
         const val COLUMN_MS_PLAYED = "ms_played"
         const val COLUMN_DURATION_MS = "duration_ms"
         const val COLUMN_COMPLETED = "completed"
+
+        const val TABLE_IMPORTED_STATS = "imported_stats"
+        const val COLUMN_IMPORTED_KIND = "kind"
+        const val COLUMN_IMPORTED_KEY = "name_key"
+        const val COLUMN_IMPORTED_LABEL = "label"
+        const val COLUMN_IMPORTED_ARTIST = "artist"
+        const val COLUMN_IMPORTED_ALBUM = "album"
+        const val COLUMN_IMPORTED_PLAYS = "plays"
+        const val COLUMN_IMPORTED_MS_PLAYED = "ms_played"
+        const val TABLE_IMPORTED_META = "imported_meta"
     }
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -78,6 +88,38 @@ class RecapDatabase(context: Context) :
         db.execSQL(
             "CREATE INDEX idx_sessions_path ON $TABLE_SESSIONS ($COLUMN_PATH)"
         )
+        createImportedTables(db)
+    }
+
+    /**
+     * The imported backup is a small leaderboard (the top plays of every category) instead of
+     * every session, so that a backup file stays tiny and can still bring the recap back.
+     */
+    private fun createImportedTables(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS $TABLE_IMPORTED_STATS (
+                $COLUMN_IMPORTED_KIND TEXT NOT NULL,
+                $COLUMN_IMPORTED_KEY TEXT NOT NULL,
+                $COLUMN_IMPORTED_LABEL TEXT NOT NULL DEFAULT '',
+                $COLUMN_IMPORTED_ARTIST TEXT NOT NULL DEFAULT '',
+                $COLUMN_IMPORTED_ALBUM TEXT NOT NULL DEFAULT '',
+                $COLUMN_IMPORTED_PLAYS INTEGER NOT NULL DEFAULT 0,
+                $COLUMN_IMPORTED_MS_PLAYED INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY ($COLUMN_IMPORTED_KIND, $COLUMN_IMPORTED_KEY)
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS $TABLE_IMPORTED_META (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                total_plays INTEGER NOT NULL DEFAULT 0,
+                total_ms INTEGER NOT NULL DEFAULT 0,
+                exported_at INTEGER NOT NULL DEFAULT 0
+            )
+            """.trimIndent()
+        )
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -86,18 +128,13 @@ class RecapDatabase(context: Context) :
             db.execSQL(
                 "ALTER TABLE $TABLE_SESSIONS ADD COLUMN $COLUMN_COMPOSER TEXT NOT NULL DEFAULT ''"
             )
-            if (oldVersion < 1) {
-                db.execSQL("DROP TABLE IF EXISTS $TABLE_SESSIONS")
-                onCreate(db)
-            }
-            return
         }
-        // The recap data is not precious enough to migrate further: recreate it from scratch.
-        db.execSQL("DROP TABLE IF EXISTS $TABLE_SESSIONS")
-        onCreate(db)
+        if (oldVersion < 3) {
+            createImportedTables(db)
+        }
     }
 
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        onUpgrade(db, oldVersion, newVersion)
+        // Keep whatever the newer version knew; the extra tables are simply ignored.
     }
 }
