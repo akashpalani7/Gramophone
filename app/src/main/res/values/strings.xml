@@ -432,11 +432,11 @@
     <!-- Recap: settings entry that writes the backup file. Title -->
     <string name="recap_export">Export the backup</string>
     <!-- Recap: settings entry that writes the backup file. Subtext -->
-    <string name="recap_export_summary">Save the listening history as a file you can send to another device</string>
+    <string name="recap_export_summary">Save the totals and the top 20 songs, artists, music directors and genres as a small file</string>
     <!-- Recap: settings entry that reads a backup file. Title -->
     <string name="recap_import">Restore the backup</string>
     <!-- Recap: settings entry that reads a backup file. Subtext -->
-    <string name="recap_import_summary">Continue the recap from a backup file</string>
+    <string name="recap_import_summary">Bring the recap back from a backup file</string>
     <!-- Recap: settings entry that deletes the listening history. Title -->
     <string name="recap_delete_data">Delete the listening history</string>
     <!-- Recap: settings entry that deletes the listening history. Subtext -->
@@ -445,12 +445,12 @@
     <string name="recap_delete_data_confirm">The recorded listening history will be deleted right away. This cannot be undone.</string>
     <!-- Recap: shown after the listening history was deleted -->
     <string name="recap_data_deleted">The listening history was deleted</string>
-    <!-- Recap: shown after the backup file was written, %1$d is the number of sessions -->
-    <string name="recap_export_done">The backup was saved (%1$d sessions)</string>
+    <!-- Recap: shown after the backup file was written, %1$d is the number of plays -->
+    <string name="recap_export_done">The backup was saved (%1$d plays)</string>
     <!-- Recap: shown when the backup file could not be written, %1$s is the reason -->
     <string name="recap_export_failed">Could not save the backup: %1$s</string>
-    <!-- Recap: shown after a backup file was imported, %1$d is the number of sessions -->
-    <string name="recap_import_done">The backup was restored (%1$d sessions)</string>
+    <!-- Recap: shown after a backup file was imported, %1$d is the number of plays -->
+    <string name="recap_import_done">The backup was restored (%1$d plays)</string>
     <!-- Recap: shown when a backup file could not be read, %1$s is the reason -->
     <string name="recap_import_failed">Could not restore the backup: %1$s</string>
     <!-- Recap: title of the dialog that asks whether the user wants the recap -->

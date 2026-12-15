@@ -21,24 +21,34 @@ import android.content.Context
 import android.net.Uri
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import org.akanework.gramophone.logic.gramophoneApplication
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
 /**
- * Exports and imports the listening history as a JSON file.
+ * Exports and imports the listening recap as a JSON file.
  *
- * The file can be sent to another device with the normal system share sheet, and importing it
- * there continues the recap where it left off. Every session has a stable UUID, so importing
- * the same file twice (or importing a file that overlaps with the local history) merges the
- * two histories instead of creating duplicates.
+ * A backup is a leaderboard, not a copy of every play: the totals and the 20 best songs,
+ * artists, music directors and genres. That keeps the file tiny, and importing it brings the
+ * recap back. As listening continues, an entry that was 20th can climb, because the ranking
+ * is based on the play counts and not on a fixed position.
+ *
+ * Files written by older versions (format 1) contain every session; those are still accepted
+ * and merged into the history.
  */
 object RecapBackup {
 
-    const val FORMAT_VERSION = 1
+    const val FORMAT_VERSION = 2
     const val FILE_EXTENSION = "json"
     const val MIME_TYPE = "application/json"
+
+    /**
+     * The number of entries of every category that a backup keeps.
+     */
+    const val TOP_COUNT = 20
 
     /**
      * The name of the directory in the cache that holds the backup files.
@@ -47,7 +57,21 @@ object RecapBackup {
 
     private const val KEY_VERSION = "version"
     private const val KEY_EXPORTED_AT = "exportedAt"
+    private const val KEY_TOTALS = "totals"
+    private const val KEY_TOTAL_PLAYS = "plays"
+    private const val KEY_TOTAL_MS = "msPlayed"
     private const val KEY_SESSIONS = "sessions"
+    private const val KEY_SONGS = "songs"
+    private const val KEY_ARTISTS = "artists"
+    private const val KEY_COMPOSERS = "composers"
+    private const val KEY_GENRES = "genres"
+
+    private const val NAME = "name"
+    private const val TITLE = "title"
+    private const val ARTIST = "artist"
+    private const val ALBUM = "album"
+    private const val PLAYS = "plays"
+    private const val MS_PLAYED = "msPlayed"
 
     private const val SESSION_UUID = "uuid"
     private const val SESSION_MEDIA_ID = "mediaId"
@@ -64,29 +88,31 @@ object RecapBackup {
     private const val SESSION_COMPLETED = "completed"
 
     /**
-     * Writes the whole history as JSON into [target].
+     * Writes the leaderboard as JSON into [target].
+     *
+     * @return the number of plays the backup describes.
      */
     suspend fun export(context: Context, target: Uri): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
-            val sessions = RecapRepository(context).use { it.getAllSessions() }
-            val json = toJson(sessions)
+            val summary = buildSummary(context)
+            val json = toJson(summary)
             context.contentResolver.openOutputStream(target, "wt")?.use { output ->
                 output.write(json.toByteArray(Charsets.UTF_8))
             } ?: throw IllegalStateException("Could not open the file for writing")
-            sessions.size
+            summary.totalPlays
         }
     }
 
     /**
-     * Writes the whole history as JSON into a file in the cache directory, so that it can be
+     * Writes the leaderboard as JSON into a file in the cache directory, so that it can be
      * sent to another app with the system share sheet.
      *
      * @return the file that was written.
      */
     suspend fun exportToCache(context: Context): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
-            val sessions = RecapRepository(context).use { it.getAllSessions() }
-            val json = toJson(sessions)
+            val summary = buildSummary(context)
+            val json = toJson(summary)
             val directory = File(context.cacheDir, DIRECTORY_NAME).apply {
                 if (!exists() && !mkdirs()) {
                     throw IllegalStateException("Could not create the cache directory")
@@ -110,62 +136,144 @@ object RecapBackup {
     }
 
     /**
-     * Reads a backup file and merges it into the local history.
+     * Reads a backup file. A format 2 file replaces the imported leaderboard; a format 1 file
+     * is merged into the stored history.
      *
-     * Sessions that are already known (same UUID) are replaced, so importing the same file
-     * twice does not create duplicates.
-     *
-     * @return the number of sessions that were added or updated.
+     * @return the number of plays the backup describes.
      */
     suspend fun import(context: Context, source: Uri): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
             val text = context.contentResolver.openInputStream(source)?.use { input ->
                 input.readBytes().toString(Charsets.UTF_8)
             } ?: throw IllegalStateException("Could not open the file for reading")
-            val sessions = fromJson(text)
-            if (sessions.isEmpty()) throw IllegalArgumentException("The file contains no sessions")
-            RecapRepository(context).use { it.saveSessions(sessions) }
-            sessions.size
+            val root = JSONObject(text)
+            if (root.optInt(KEY_VERSION, 1) >= 2) {
+                val imported = summaryFromJson(root)
+                require(imported.totalPlays > 0 || imported.totalMs > 0) {
+                    "The file contains no listening data"
+                }
+                RecapRepository(context).use { it.replaceImportedSummary(imported) }
+                imported.totalPlays
+            } else {
+                val sessions = sessionsFromJson(root)
+                if (sessions.isEmpty()) throw IllegalArgumentException("The file contains no sessions")
+                RecapRepository(context).use { it.saveSessions(sessions) }
+                sessions.count { it.countsAsPlay() }
+            }
+        }
+    }
+
+    private suspend fun buildSummary(context: Context): RecapSummary {
+        val reader = context.gramophoneApplication.reader
+        val idMap = runCatching { reader.idMapFlow.first() }.getOrDefault(emptyMap())
+        val pathMap = runCatching { reader.pathMapFlow.first() }.getOrDefault(emptyMap())
+        val resolver = RecapRepository.libraryResolver(idMap, pathMap)
+        return RecapRepository(context).use { repository ->
+            RecapRepository.aggregate(
+                repository.getAllSessions(),
+                resolver = resolver,
+                limit = TOP_COUNT,
+            )
         }
     }
 
     /**
-     * The JSON representation of the given sessions.
+     * The JSON representation of a summary.
      */
-    fun toJson(sessions: List<RecapSession>): String {
-        val array = JSONArray()
-        for (session in sessions) {
-            array.put(
-                JSONObject().apply {
-                    put(SESSION_UUID, session.uuid)
-                    put(SESSION_MEDIA_ID, session.mediaId ?: JSONObject.NULL)
-                    put(SESSION_PATH, session.path ?: JSONObject.NULL)
-                    put(SESSION_TITLE, session.title)
-                    put(SESSION_ARTIST, session.artist)
-                    put(SESSION_ALBUM, session.album)
-                    put(SESSION_GENRE, session.genre)
-                    put(SESSION_COMPOSER, session.composer)
-                    put(SESSION_STARTED_AT, session.startedAt)
-                    put(SESSION_ENDED_AT, session.endedAt)
-                    put(SESSION_MS_PLAYED, session.msPlayed)
-                    put(SESSION_DURATION_MS, session.durationMs ?: JSONObject.NULL)
-                    put(SESSION_COMPLETED, session.completed)
-                }
-            )
-        }
+    fun toJson(summary: RecapSummary): String {
         return JSONObject().apply {
             put(KEY_VERSION, FORMAT_VERSION)
             put(KEY_EXPORTED_AT, System.currentTimeMillis())
-            put(KEY_SESSIONS, array)
+            put(KEY_TOTALS, JSONObject().apply {
+                put(KEY_TOTAL_PLAYS, summary.totalPlays)
+                put(KEY_TOTAL_MS, summary.totalMs)
+            })
+            put(KEY_SONGS, JSONArray().apply {
+                for (song in summary.topSongs.take(TOP_COUNT)) {
+                    put(JSONObject().apply {
+                        put(TITLE, song.title)
+                        put(ARTIST, song.artist)
+                        put(ALBUM, song.album)
+                        put(PLAYS, song.plays)
+                        put(MS_PLAYED, song.msPlayed)
+                    })
+                }
+            })
+            put(KEY_ARTISTS, toJson(summary.topArtists))
+            put(KEY_COMPOSERS, toJson(summary.topComposers))
+            put(KEY_GENRES, toJson(summary.topGenres.map {
+                RecapArtistStat(it.name, it.plays, it.msPlayed)
+            }))
         }.toString(2)
     }
 
+    private fun toJson(stats: List<RecapArtistStat>): JSONArray {
+        return JSONArray().apply {
+            for (stat in stats.take(TOP_COUNT)) {
+                put(JSONObject().apply {
+                    put(NAME, stat.name)
+                    put(PLAYS, stat.plays)
+                    put(MS_PLAYED, stat.msPlayed)
+                })
+            }
+        }
+    }
+
+    private fun summaryFromJson(root: JSONObject): RecapImported {
+        val totals = root.optJSONObject(KEY_TOTALS)
+        val songs = ArrayList<RecapSongStat>()
+        val songArray = root.optJSONArray(KEY_SONGS) ?: JSONArray()
+        for (i in 0 until songArray.length()) {
+            val item = songArray.optJSONObject(i) ?: continue
+            val title = item.optString(TITLE)
+            if (title.isBlank()) continue
+            songs.add(
+                RecapSongStat(
+                    key = "imported:$i",
+                    title = title,
+                    artist = item.optString(ARTIST),
+                    album = item.optString(ALBUM),
+                    artworkUri = null,
+                    plays = item.optInt(PLAYS),
+                    msPlayed = item.optLong(MS_PLAYED),
+                )
+            )
+        }
+        return RecapImported(
+            totalMs = totals?.optLong(KEY_TOTAL_MS) ?: 0L,
+            totalPlays = totals?.optInt(KEY_TOTAL_PLAYS) ?: 0,
+            songs = songs,
+            artists = statsFromJson(root.optJSONArray(KEY_ARTISTS)),
+            composers = statsFromJson(root.optJSONArray(KEY_COMPOSERS)),
+            genres = statsFromJson(root.optJSONArray(KEY_GENRES)).map {
+                RecapGenreStat(it.name, it.plays, it.msPlayed, null)
+            },
+        )
+    }
+
+    private fun statsFromJson(array: JSONArray?): List<RecapArtistStat> {
+        if (array == null) return emptyList()
+        val result = ArrayList<RecapArtistStat>(array.length())
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            val name = item.optString(NAME)
+            if (name.isBlank()) continue
+            result.add(
+                RecapArtistStat(
+                    name = name,
+                    plays = item.optInt(PLAYS),
+                    msPlayed = item.optLong(MS_PLAYED),
+                )
+            )
+        }
+        return result
+    }
+
     /**
-     * Parses the JSON representation of sessions. Unknown or broken entries are skipped
-     * instead of failing the whole import.
+     * Parses a format 1 backup. Unknown or broken entries are skipped instead of failing the
+     * whole import.
      */
-    fun fromJson(text: String): List<RecapSession> {
-        val root = JSONObject(text)
+    private fun sessionsFromJson(root: JSONObject): List<RecapSession> {
         val array = root.optJSONArray(KEY_SESSIONS) ?: JSONArray()
         val result = ArrayList<RecapSession>(array.length())
         for (i in 0 until array.length()) {

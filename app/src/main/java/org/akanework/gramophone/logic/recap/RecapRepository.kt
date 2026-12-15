@@ -88,6 +88,19 @@ data class RecapSummary(
 }
 
 /**
+ * The leaderboard of an imported summary backup: the totals and the best entries of every
+ * category. It has no dates, so it is only merged into the all time recap.
+ */
+data class RecapImported(
+    val totalMs: Long,
+    val totalPlays: Int,
+    val songs: List<RecapSongStat>,
+    val artists: List<RecapArtistStat>,
+    val composers: List<RecapArtistStat>,
+    val genres: List<RecapGenreStat>,
+)
+
+/**
  * Formats a number of hours as hours and minutes, e.g. "3 h 07 min". The unit names come from
  * the resources so that they can be translated.
  */
@@ -178,6 +191,139 @@ class RecapRepository(context: Context) : Closeable {
 
     fun getAllSessions(): List<RecapSession> = getSessions(null)
 
+    /**
+     * Replaces the imported leaderboard. It is kept separately from the sessions, because a
+     * summary backup has no dates and no per-play rows.
+     */
+    fun replaceImportedSummary(imported: RecapImported) {
+        val db = database.writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete(RecapDatabase.TABLE_IMPORTED_STATS, null, null)
+            db.delete(RecapDatabase.TABLE_IMPORTED_META, null, null)
+            fun put(
+                kind: String,
+                key: String,
+                label: String,
+                artist: String,
+                album: String,
+                plays: Int,
+                msPlayed: Long,
+            ) {
+                db.insertWithOnConflict(
+                    RecapDatabase.TABLE_IMPORTED_STATS,
+                    null,
+                    ContentValues().apply {
+                        put(RecapDatabase.COLUMN_IMPORTED_KIND, kind)
+                        put(RecapDatabase.COLUMN_IMPORTED_KEY, key)
+                        put(RecapDatabase.COLUMN_IMPORTED_LABEL, label)
+                        put(RecapDatabase.COLUMN_IMPORTED_ARTIST, artist)
+                        put(RecapDatabase.COLUMN_IMPORTED_ALBUM, album)
+                        put(RecapDatabase.COLUMN_IMPORTED_PLAYS, plays)
+                        put(RecapDatabase.COLUMN_IMPORTED_MS_PLAYED, msPlayed)
+                    },
+                    SQLiteDatabase.CONFLICT_REPLACE
+                )
+            }
+            for (song in imported.songs) {
+                put(
+                    KIND_SONG, artistKey(song.title) + "|" + artistKey(song.artist),
+                    song.title, song.artist, song.album, song.plays, song.msPlayed
+                )
+            }
+            for (artist in imported.artists) {
+                put(KIND_ARTIST, artistKey(artist.name), artist.name, "", "",
+                    artist.plays, artist.msPlayed)
+            }
+            for (composer in imported.composers) {
+                put(KIND_COMPOSER, artistKey(composer.name), composer.name, "", "",
+                    composer.plays, composer.msPlayed)
+            }
+            for (genre in imported.genres) {
+                put(KIND_GENRE, genre.name.trim().lowercase(), genre.name, "", "",
+                    genre.plays, genre.msPlayed)
+            }
+            db.insertWithOnConflict(
+                RecapDatabase.TABLE_IMPORTED_META, null,
+                ContentValues().apply {
+                    put("id", 1)
+                    put("total_plays", imported.totalPlays)
+                    put("total_ms", imported.totalMs)
+                    put("exported_at", System.currentTimeMillis())
+                },
+                SQLiteDatabase.CONFLICT_REPLACE
+            )
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /**
+     * The leaderboard of the last imported summary, or null when nothing was imported.
+     */
+    fun importedSummary(): RecapImported? {
+        val db = database.readableDatabase
+        var totalPlays = 0
+        var totalMs = 0L
+        db.query(RecapDatabase.TABLE_IMPORTED_META, null, null, null, null, null, null)
+            .use { cursor ->
+                if (!cursor.moveToFirst()) return null
+                totalPlays = cursor.getInt(cursor.getColumnIndexOrThrow("total_plays"))
+                totalMs = cursor.getLong(cursor.getColumnIndexOrThrow("total_ms"))
+            }
+        if (totalPlays <= 0 && totalMs <= 0L) return null
+
+        val songs = ArrayList<RecapSongStat>()
+        val artists = ArrayList<RecapArtistStat>()
+        val composers = ArrayList<RecapArtistStat>()
+        val genres = ArrayList<RecapGenreStat>()
+        db.query(
+            RecapDatabase.TABLE_IMPORTED_STATS, null, null, null, null, null,
+            "${RecapDatabase.COLUMN_IMPORTED_PLAYS} DESC"
+        ).use { cursor ->
+            val kindIndex = cursor.getColumnIndexOrThrow(RecapDatabase.COLUMN_IMPORTED_KIND)
+            val keyIndex = cursor.getColumnIndexOrThrow(RecapDatabase.COLUMN_IMPORTED_KEY)
+            val labelIndex = cursor.getColumnIndexOrThrow(RecapDatabase.COLUMN_IMPORTED_LABEL)
+            val artistIndex = cursor.getColumnIndexOrThrow(RecapDatabase.COLUMN_IMPORTED_ARTIST)
+            val albumIndex = cursor.getColumnIndexOrThrow(RecapDatabase.COLUMN_IMPORTED_ALBUM)
+            val playsIndex = cursor.getColumnIndexOrThrow(RecapDatabase.COLUMN_IMPORTED_PLAYS)
+            val msIndex = cursor.getColumnIndexOrThrow(RecapDatabase.COLUMN_IMPORTED_MS_PLAYED)
+            while (cursor.moveToNext()) {
+                val kind = cursor.getString(kindIndex)
+                val key = cursor.getString(keyIndex)
+                val label = cursor.getString(labelIndex)
+                val plays = cursor.getInt(playsIndex)
+                val msPlayed = cursor.getLong(msIndex)
+                when (kind) {
+                    KIND_SONG -> songs.add(
+                        RecapSongStat(
+                            key = key,
+                            title = label,
+                            artist = cursor.getString(artistIndex),
+                            album = cursor.getString(albumIndex),
+                            artworkUri = null,
+                            plays = plays,
+                            msPlayed = msPlayed,
+                        )
+                    )
+
+                    KIND_ARTIST -> artists.add(RecapArtistStat(label, plays, msPlayed))
+                    KIND_COMPOSER -> composers.add(RecapArtistStat(label, plays, msPlayed))
+                    KIND_GENRE -> genres.add(RecapGenreStat(label, plays, msPlayed, null))
+                }
+            }
+        }
+        return RecapImported(
+            totalMs = totalMs,
+            totalPlays = totalPlays,
+            songs = songs,
+            artists = artists,
+            composers = composers,
+            genres = genres,
+        )
+    }
+
     fun countSessions(): Int {
         val db = database.readableDatabase
         db.rawQuery("SELECT COUNT(*) FROM ${RecapDatabase.TABLE_SESSIONS}", null).use { cursor ->
@@ -260,6 +406,8 @@ class RecapRepository(context: Context) : Closeable {
         fun aggregate(
             sessions: List<RecapSession>,
             resolver: ((RecapSession) -> ResolvedSong?)? = null,
+            imported: RecapImported? = null,
+            limit: Int = RecapSummary.TOP_COUNT,
         ): RecapSummary {
             var totalMs = 0L
             var totalPlays = 0
@@ -325,7 +473,7 @@ class RecapRepository(context: Context) : Closeable {
                             },
                         )
                     }
-                    for (rawName in splitArtistNames(composer)) {
+                    for (rawName in splitArtistNames(cleanComposerName(composer))) {
                         val key = artistKey(rawName)
                         val existingComposer = composers[key]
                         composers[key] = if (existingComposer == null) RecapArtistStat(
@@ -371,35 +519,134 @@ class RecapRepository(context: Context) : Closeable {
                     plays = existingDay.plays + if (isPlay) 1 else 0,
                 )
             }
+            var songStats = songs.values.toList()
+            var artistStats = artists.values.toList()
+            var composerStats = composers.values.toList()
+            var genreStats = genres.values.toList()
+            if (imported != null) {
+                // A summary backup has no dates; when the same entry exists locally, keep
+                // whichever count is higher so that repeated imports do not add up.
+                totalMs = maxOf(totalMs, imported.totalMs)
+                totalPlays = maxOf(totalPlays, imported.totalPlays)
+                songStats = mergeSongs(songStats, imported.songs)
+                artistStats = mergeArtists(artistStats, imported.artists)
+                composerStats = mergeArtists(composerStats, imported.composers)
+                genreStats = mergeGenres(genreStats, imported.genres)
+            }
             return RecapSummary(
                 totalMs = totalMs,
                 totalPlays = totalPlays,
-                topSongs = songs.values.sortedWith(
+                topSongs = songStats.sortedWith(
                     compareByDescending<RecapSongStat> { it.plays }
                         .thenByDescending { it.msPlayed }
                         .thenBy { it.title.lowercase() }
-                ).take(RecapSummary.TOP_COUNT),
-                topArtists = artists.values.sortedWith(
+                ).take(limit),
+                topArtists = artistStats.sortedWith(
                     compareByDescending<RecapArtistStat> { it.plays }
                         .thenByDescending { it.msPlayed }
                         .thenBy { it.name.lowercase() }
-                ).take(RecapSummary.TOP_COUNT),
-                topGenres = genres.values.sortedWith(
+                ).take(limit),
+                topGenres = genreStats.sortedWith(
                     compareByDescending<RecapGenreStat> { it.plays }
                         .thenByDescending { it.msPlayed }
                         .thenBy { it.name.lowercase() }
-                ).take(RecapSummary.TOP_COUNT),
-                topComposers = composers.values.sortedWith(
+                ).take(limit),
+                topComposers = composerStats.sortedWith(
                     compareByDescending<RecapArtistStat> { it.plays }
                         .thenByDescending { it.msPlayed }
                         .thenBy { it.name.lowercase() }
-                ).take(RecapSummary.TOP_COUNT),
+                ).take(limit),
                 daily = days.values.sortedBy { it.dayStart },
             )
         }
 
-        private fun startOfDay(timestamp: Long): Long {
-            val calendar = java.util.Calendar.getInstance().apply {
+        private fun mergeArtists(
+            local: List<RecapArtistStat>,
+            imported: List<RecapArtistStat>,
+        ): List<RecapArtistStat> {
+            val merged = LinkedHashMap<String, RecapArtistStat>()
+            for (item in local) merged[artistKey(item.name)] = item
+            for (item in imported) {
+                val key = artistKey(item.name)
+                if (key.isEmpty()) continue
+                val existing = merged[key]
+                if (existing == null || better(item.plays, item.msPlayed,
+                        existing.plays, existing.msPlayed)
+                ) {
+                    merged[key] = item
+                }
+            }
+            return merged.values.toList()
+        }
+
+        private fun mergeSongs(
+            local: List<RecapSongStat>,
+            imported: List<RecapSongStat>,
+        ): List<RecapSongStat> {
+            val merged = LinkedHashMap<String, RecapSongStat>()
+            fun songKey(song: RecapSongStat) =
+                artistKey(song.title) + "|" + artistKey(song.artist)
+
+            for (item in local) merged[songKey(item)] = item
+            for (item in imported) {
+                val key = songKey(item)
+                val existing = merged[key]
+                merged[key] = if (existing == null || better(
+                        item.plays, item.msPlayed, existing.plays, existing.msPlayed
+                    )
+                ) {
+                    item
+                } else {
+                    existing
+                }
+            }
+            return merged.values.toList()
+        }
+
+        private fun mergeGenres(
+            local: List<RecapGenreStat>,
+            imported: List<RecapGenreStat>,
+        ): List<RecapGenreStat> {
+            val merged = LinkedHashMap<String, RecapGenreStat>()
+            for (item in local) merged[item.name.trim().lowercase()] = item
+            for (item in imported) {
+                val key = item.name.trim().lowercase()
+                val existing = merged[key]
+                if (existing == null || better(item.plays, item.msPlayed,
+                        existing.plays, existing.msPlayed)
+                ) {
+                    merged[key] = item
+                }
+            }
+            return merged.values.toList()
+        }
+
+        private fun better(
+            plays: Int,
+            msPlayed: Long,
+            otherPlays: Int,
+            otherMsPlayed: Long,
+        ): Boolean = plays > otherPlays || (plays == otherPlays && msPlayed > otherMsPlayed)
+
+        /**
+         * Kinds of rows in the imported leaderboard table.
+         */
+        const val KIND_SONG = "song"
+        const val KIND_ARTIST = "artist"
+        const val KIND_COMPOSER = "composer"
+        const val KIND_GENRE = "genre"
+
+        private val MASS_TAMILAN_SUFFIX =
+            Regex("\\s*-\\s*MassTamilan(\\.\\S*)?\\s*$", RegexOption.IGNORE_CASE)
+
+        /**
+         * Removes the scene release suffix that some files carry in their tags, so that
+         * "A.R. Rahman - MassTamilan" is counted as A. R. Rahman.
+         */
+        private fun cleanComposerName(raw: String): String =
+            MASS_TAMILAN_SUFFIX.replace(raw, "").trim()
+
+        private fun startOfDay(timestamp: Long): Long {            val calendar = java.util.Calendar.getInstance().apply {
                 timeInMillis = timestamp
                 set(java.util.Calendar.HOUR_OF_DAY, 0)
                 set(java.util.Calendar.MINUTE, 0)
