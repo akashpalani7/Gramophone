@@ -33,7 +33,6 @@ data class RecapSession(
     val title: String,
     val artist: String,
     val album: String,
-    val genre: String,
     val startedAt: Long,
     val endedAt: Long,
     val msPlayed: Long,

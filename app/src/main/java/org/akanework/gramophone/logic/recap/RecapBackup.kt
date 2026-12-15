@@ -32,7 +32,7 @@ import java.io.File
  * Exports and imports the listening recap as a JSON file.
  *
  * A backup is a leaderboard, not a copy of every play: the totals and the 20 best songs,
- * artists, music directors and genres. That keeps the file tiny, and importing it brings the
+ * artists and music directors. That keeps the file tiny, and importing it brings the
  * recap back. As listening continues, an entry that was 20th can climb, because the ranking
  * is based on the play counts and not on a fixed position.
  *
@@ -64,7 +64,6 @@ object RecapBackup {
     private const val KEY_SONGS = "songs"
     private const val KEY_ARTISTS = "artists"
     private const val KEY_COMPOSERS = "composers"
-    private const val KEY_GENRES = "genres"
 
     private const val NAME = "name"
     private const val TITLE = "title"
@@ -79,7 +78,6 @@ object RecapBackup {
     private const val SESSION_TITLE = "title"
     private const val SESSION_ARTIST = "artist"
     private const val SESSION_ALBUM = "album"
-    private const val SESSION_GENRE = "genre"
     private const val SESSION_COMPOSER = "composer"
     private const val SESSION_STARTED_AT = "startedAt"
     private const val SESSION_ENDED_AT = "endedAt"
@@ -201,9 +199,6 @@ object RecapBackup {
             })
             put(KEY_ARTISTS, toJson(summary.topArtists))
             put(KEY_COMPOSERS, toJson(summary.topComposers))
-            put(KEY_GENRES, toJson(summary.topGenres.map {
-                RecapArtistStat(it.name, it.plays, it.msPlayed)
-            }))
         }.toString(2)
     }
 
@@ -245,9 +240,6 @@ object RecapBackup {
             songs = songs,
             artists = statsFromJson(root.optJSONArray(KEY_ARTISTS)),
             composers = statsFromJson(root.optJSONArray(KEY_COMPOSERS)),
-            genres = statsFromJson(root.optJSONArray(KEY_GENRES)).map {
-                RecapGenreStat(it.name, it.plays, it.msPlayed, null)
-            },
         )
     }
 
@@ -287,7 +279,6 @@ object RecapBackup {
                     title = item.optString(SESSION_TITLE),
                     artist = item.optString(SESSION_ARTIST),
                     album = item.optString(SESSION_ALBUM),
-                    genre = item.optString(SESSION_GENRE),
                     composer = item.optString(SESSION_COMPOSER),
                     startedAt = item.optLong(SESSION_STARTED_AT),
                     endedAt = item.optLong(SESSION_ENDED_AT),

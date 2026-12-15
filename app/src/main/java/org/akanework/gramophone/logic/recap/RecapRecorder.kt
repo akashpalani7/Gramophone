@@ -49,7 +49,6 @@ class RecapRecorder(private val context: Context) {
     private var currentTitle: String = ""
     private var currentArtist: String = ""
     private var currentAlbum: String = ""
-    private var currentGenre: String = ""
     private var currentComposer: String = ""
     private var currentDurationMs: Long? = null
     private var startedAt: Long = 0L
@@ -81,7 +80,6 @@ class RecapRecorder(private val context: Context) {
         currentTitle = metadata.title?.toString().orEmpty()
         currentArtist = metadata.artist?.toString().orEmpty()
         currentAlbum = metadata.albumTitle?.toString().orEmpty()
-        currentGenre = metadata.genre?.toString().orEmpty()
         currentComposer = metadata.composer?.toString().orEmpty()
         currentDurationMs = durationMs
         startedAt = System.currentTimeMillis()
@@ -121,7 +119,6 @@ class RecapRecorder(private val context: Context) {
         currentTitle = ""
         currentArtist = ""
         currentAlbum = ""
-        currentGenre = ""
         currentComposer = ""
         currentDurationMs = null
         startedAt = 0L
@@ -184,7 +181,6 @@ class RecapRecorder(private val context: Context) {
             title = currentTitle,
             artist = currentArtist,
             album = currentAlbum,
-            genre = currentGenre,
             composer = currentComposer,
             startedAt = startedAt,
             endedAt = System.currentTimeMillis(),

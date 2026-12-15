@@ -399,8 +399,6 @@
     <string name="recap_top_artists">Top artists</string>
     <!-- Recap: heading of the list of the most played music directors -->
     <string name="recap_top_composers">Top music directors</string>
-    <!-- Recap: heading of the list of the most played genres -->
-    <string name="recap_top_genres">Top genres</string>
     <!-- Recap: shown when there is no listening history for the selected period -->
     <string name="recap_empty">Nothing was played in this period yet.</string>
     <!-- Recap: settings toggle that turns the listening history on or off. Title -->
@@ -412,7 +410,7 @@
     <!-- Recap: settings entry that opens the recap screen. Title -->
     <string name="recap_open">Open the recap</string>
     <!-- Recap: settings entry that opens the recap screen. Subtext -->
-    <string name="recap_open_summary">See your top songs, artists and genres</string>
+    <string name="recap_open_summary">See your top songs, artists and music directors</string>
     <!-- Recap: settings toggle for the notifications. Title -->
     <string name="recap_notifications">Send the recap as a notification</string>
     <!-- Recap: settings toggle for the notifications. Subtext -->
@@ -432,7 +430,7 @@
     <!-- Recap: settings entry that writes the backup file. Title -->
     <string name="recap_export">Export the backup</string>
     <!-- Recap: settings entry that writes the backup file. Subtext -->
-    <string name="recap_export_summary">Save the totals and the top 20 songs, artists, music directors and genres as a small file</string>
+    <string name="recap_export_summary">Save the totals and the top 20 songs, artists and music directors as a small file</string>
     <!-- Recap: settings entry that reads a backup file. Title -->
     <string name="recap_import">Restore the backup</string>
     <!-- Recap: settings entry that reads a backup file. Subtext -->
@@ -456,7 +454,7 @@
     <!-- Recap: title of the dialog that asks whether the user wants the recap -->
     <string name="recap_opt_in_title">Keep a listening history?</string>
     <!-- Recap: text of the dialog that asks whether the user wants the recap -->
-    <string name="recap_opt_in_message">Gramophone can remember what you listen to and show you a recap with your top songs, artists and genres. The history stays on this device unless you export it yourself. You can turn this off at any time in the settings.</string>
+    <string name="recap_opt_in_message">Gramophone can remember what you listen to and show you a recap with your top songs, artists and music directors. The history stays on this device unless you export it yourself. You can turn this off at any time in the settings.</string>
     <!-- Recap: button of the opt-in dialog that turns the recap on -->
     <string name="recap_opt_in_yes">Yes, keep it</string>
     <!-- Recap: button of the opt-in dialog that turns the recap off -->
@@ -474,7 +472,7 @@
     <!-- Recap: listening time in the recap notification, %1$s is the formatted time. -->
     <string name="recap_notification_hours">%1$s listened</string>
     <!-- Recap: top song in the recap notification, %1$s is the title, %2$s is the artist. -->
-    <string name="recap_notification_top_song">Top song: %1$s — %2$s</string>
+    <string name="recap_notification_top_song">Top song: %1$s - %2$s</string>
     <!-- Recap: top artist in the recap notification, %1$s is the artist. -->
     <string name="recap_notification_top_artist">Top artist: %1$s</string>
     <!-- Recap: settings entry that sends the backup file to another app. Title -->
@@ -511,8 +509,6 @@
     <string name="recap_share_made_with">Made with Gramophone</string>
     <!-- Recap: shown instead of the artist name when a song has no artist tag -->
     <string name="recap_unknown_artist">Unknown artist</string>
-    <!-- Recap: shown instead of the genre name when a song has no genre tag -->
-    <string name="recap_unknown_genre">Unknown genre</string>
     <!-- Recap: shown instead of the song title when a song has no title tag -->
     <string name="recap_unknown_title">Unknown title</string>
     <!-- Recap: total listening time with hours and minutes. %1$d is hours, %2$02d minutes -->

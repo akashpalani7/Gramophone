@@ -38,7 +38,6 @@ data class ResolvedSong(
     val artist: String,
     val albumArtist: String,
     val album: String,
-    val genre: String,
     val composer: String,
     val artworkUri: Uri?,
 )
@@ -59,13 +58,6 @@ data class RecapArtistStat(
     val msPlayed: Long,
 )
 
-data class RecapGenreStat(
-    val name: String,
-    val plays: Int,
-    val msPlayed: Long,
-    val topSong: RecapSongStat?,
-)
-
 data class RecapDayStat(
     val dayStart: Long,
     val msPlayed: Long,
@@ -77,7 +69,6 @@ data class RecapSummary(
     val totalPlays: Int = 0,
     val topSongs: List<RecapSongStat> = emptyList(),
     val topArtists: List<RecapArtistStat> = emptyList(),
-    val topGenres: List<RecapGenreStat> = emptyList(),
     val topComposers: List<RecapArtistStat> = emptyList(),
     val daily: List<RecapDayStat> = emptyList(),
 ) {
@@ -99,7 +90,6 @@ data class RecapImported(
     val songs: List<RecapSongStat>,
     val artists: List<RecapArtistStat>,
     val composers: List<RecapArtistStat>,
-    val genres: List<RecapGenreStat>,
 )
 
 /**
@@ -135,7 +125,6 @@ class RecapRepository(context: Context) : Closeable {
             put(RecapDatabase.COLUMN_TITLE, session.title)
             put(RecapDatabase.COLUMN_ARTIST, session.artist)
             put(RecapDatabase.COLUMN_ALBUM, session.album)
-            put(RecapDatabase.COLUMN_GENRE, session.genre)
             put(RecapDatabase.COLUMN_COMPOSER, session.composer)
             put(RecapDatabase.COLUMN_STARTED_AT, session.startedAt)
             put(RecapDatabase.COLUMN_ENDED_AT, session.endedAt)
@@ -241,10 +230,6 @@ class RecapRepository(context: Context) : Closeable {
                 put(KIND_COMPOSER, artistKey(composer.name), composer.name, "", "",
                     composer.plays, composer.msPlayed)
             }
-            for (genre in imported.genres) {
-                put(KIND_GENRE, genre.name.trim().lowercase(), genre.name, "", "",
-                    genre.plays, genre.msPlayed)
-            }
             db.insertWithOnConflict(
                 RecapDatabase.TABLE_IMPORTED_META, null,
                 ContentValues().apply {
@@ -279,7 +264,6 @@ class RecapRepository(context: Context) : Closeable {
         val songs = ArrayList<RecapSongStat>()
         val artists = ArrayList<RecapArtistStat>()
         val composers = ArrayList<RecapArtistStat>()
-        val genres = ArrayList<RecapGenreStat>()
         db.query(
             RecapDatabase.TABLE_IMPORTED_STATS, null, null, null, null, null,
             "${RecapDatabase.COLUMN_IMPORTED_PLAYS} DESC"
@@ -312,7 +296,6 @@ class RecapRepository(context: Context) : Closeable {
 
                     KIND_ARTIST -> artists.add(RecapArtistStat(label, plays, msPlayed))
                     KIND_COMPOSER -> composers.add(RecapArtistStat(label, plays, msPlayed))
-                    KIND_GENRE -> genres.add(RecapGenreStat(label, plays, msPlayed, null))
                 }
             }
         }
@@ -322,7 +305,6 @@ class RecapRepository(context: Context) : Closeable {
             songs = songs,
             artists = artists,
             composers = composers,
-            genres = genres,
         )
     }
 
@@ -349,8 +331,7 @@ class RecapRepository(context: Context) : Closeable {
             val resolved = resolver(session.mediaId) ?: continue
             if (resolved.title == session.title &&
                 resolved.artist == session.artist &&
-                resolved.album == session.album &&
-                resolved.genre == session.genre
+                resolved.album == session.album
             ) {
                 continue
             }
@@ -359,7 +340,6 @@ class RecapRepository(context: Context) : Closeable {
                     title = resolved.title.ifBlank { session.title },
                     artist = resolved.artist.ifBlank { session.artist },
                     album = resolved.album.ifBlank { session.album },
-                    genre = resolved.genre.ifBlank { session.genre },
                 )
             )
         }
@@ -376,7 +356,6 @@ class RecapRepository(context: Context) : Closeable {
         title = getStringOrNull(RecapDatabase.COLUMN_TITLE).orEmpty(),
         artist = getStringOrNull(RecapDatabase.COLUMN_ARTIST).orEmpty(),
         album = getStringOrNull(RecapDatabase.COLUMN_ALBUM).orEmpty(),
-        genre = getStringOrNull(RecapDatabase.COLUMN_GENRE).orEmpty(),
         composer = getStringOrNull(RecapDatabase.COLUMN_COMPOSER).orEmpty(),
         startedAt = getLong(getColumnIndexOrThrow(RecapDatabase.COLUMN_STARTED_AT)),
         endedAt = getLong(getColumnIndexOrThrow(RecapDatabase.COLUMN_ENDED_AT)),
@@ -415,7 +394,6 @@ class RecapRepository(context: Context) : Closeable {
             var totalPlays = 0
             val songs = LinkedHashMap<String, RecapSongStat>()
             val artists = LinkedHashMap<String, RecapArtistStat>()
-            val genres = LinkedHashMap<String, RecapGenreStat>()
             val composers = LinkedHashMap<String, RecapArtistStat>()
             val days = LinkedHashMap<Long, RecapDayStat>()
             for (session in sessions) {
@@ -427,8 +405,6 @@ class RecapRepository(context: Context) : Closeable {
                     ?: session.artist.takeIf { it.isNotBlank() }
                     ?: resolved?.albumArtist?.takeIf { it.isNotBlank() } ?: ""
                 val album = resolved?.album?.takeIf { it.isNotBlank() } ?: session.album
-                val genre = resolved?.genre?.takeIf { it.isNotBlank() }
-                    ?: session.genre.takeIf { it.isNotBlank() } ?: ""
                 val composer = resolved?.composer?.takeIf { it.isNotBlank() }
                     ?: session.composer.takeIf { it.isNotBlank() } ?: ""
                 val artworkUri = resolved?.artworkUri ?: run {
@@ -505,23 +481,6 @@ class RecapRepository(context: Context) : Closeable {
                             },
                         )
                     }
-                    val existingGenre = genres[genre]
-                    val genreTopSong = existingGenre?.topSong
-                    val betterTopSong = when {
-                        genreTopSong == null -> songs[key]
-                        songs[key]!!.plays > genreTopSong.plays -> songs[key]
-                        else -> genreTopSong
-                    }
-                    genres[genre] = if (existingGenre == null) RecapGenreStat(
-                        name = genre,
-                        plays = 1,
-                        msPlayed = session.msPlayed,
-                        topSong = betterTopSong,
-                    ) else existingGenre.copy(
-                        plays = existingGenre.plays + 1,
-                        msPlayed = existingGenre.msPlayed + session.msPlayed,
-                        topSong = betterTopSong,
-                    )
                 }
                 val dayStart = startOfDay(session.startedAt)
                 val existingDay = days[dayStart]
@@ -537,7 +496,6 @@ class RecapRepository(context: Context) : Closeable {
             var songStats = songs.values.toList()
             var artistStats = artists.values.toList()
             var composerStats = composers.values.toList()
-            var genreStats = genres.values.toList()
             if (imported != null) {
                 // A summary backup has no dates; when the same entry exists locally, keep
                 // whichever count is higher so that repeated imports do not add up.
@@ -546,7 +504,6 @@ class RecapRepository(context: Context) : Closeable {
                 songStats = mergeSongs(songStats, imported.songs)
                 artistStats = mergeArtists(artistStats, imported.artists)
                 composerStats = mergeArtists(composerStats, imported.composers)
-                genreStats = mergeGenres(genreStats, imported.genres)
             }
             return RecapSummary(
                 totalMs = totalMs,
@@ -558,11 +515,6 @@ class RecapRepository(context: Context) : Closeable {
                 ).take(limit),
                 topArtists = artistStats.sortedWith(
                     compareByDescending<RecapArtistStat> { it.plays }
-                        .thenByDescending { it.msPlayed }
-                        .thenBy { it.name.lowercase() }
-                ).take(limit),
-                topGenres = genreStats.sortedWith(
-                    compareByDescending<RecapGenreStat> { it.plays }
                         .thenByDescending { it.msPlayed }
                         .thenBy { it.name.lowercase() }
                 ).take(limit),
@@ -618,24 +570,6 @@ class RecapRepository(context: Context) : Closeable {
             return merged.values.toList()
         }
 
-        private fun mergeGenres(
-            local: List<RecapGenreStat>,
-            imported: List<RecapGenreStat>,
-        ): List<RecapGenreStat> {
-            val merged = LinkedHashMap<String, RecapGenreStat>()
-            for (item in local) merged[item.name.trim().lowercase()] = item
-            for (item in imported) {
-                val key = item.name.trim().lowercase()
-                val existing = merged[key]
-                if (existing == null || better(item.plays, item.msPlayed,
-                        existing.plays, existing.msPlayed)
-                ) {
-                    merged[key] = item
-                }
-            }
-            return merged.values.toList()
-        }
-
         private fun better(
             plays: Int,
             msPlayed: Long,
@@ -649,7 +583,6 @@ class RecapRepository(context: Context) : Closeable {
         const val KIND_SONG = "song"
         const val KIND_ARTIST = "artist"
         const val KIND_COMPOSER = "composer"
-        const val KIND_GENRE = "genre"
 
         private val MASS_TAMILAN_SUFFIX =
             Regex("\\s*-\\s*MassTamilan(\\.\\S*)?\\s*$", RegexOption.IGNORE_CASE)
@@ -661,7 +594,8 @@ class RecapRepository(context: Context) : Closeable {
         private fun cleanComposerName(raw: String): String =
             MASS_TAMILAN_SUFFIX.replace(raw, "").trim()
 
-        private fun startOfDay(timestamp: Long): Long {            val calendar = java.util.Calendar.getInstance().apply {
+        private fun startOfDay(timestamp: Long): Long {
+            val calendar = java.util.Calendar.getInstance().apply {
                 timeInMillis = timestamp
                 set(java.util.Calendar.HOUR_OF_DAY, 0)
                 set(java.util.Calendar.MINUTE, 0)
@@ -748,7 +682,6 @@ class RecapRepository(context: Context) : Closeable {
                     artist = metadata.artist?.toString().orEmpty(),
                     albumArtist = metadata.albumArtist?.toString().orEmpty(),
                     album = metadata.albumTitle?.toString().orEmpty(),
-                    genre = metadata.genre?.toString().orEmpty(),
                     composer = metadata.composer?.toString().orEmpty(),
                     artworkUri = metadata.artworkUri,
                 )

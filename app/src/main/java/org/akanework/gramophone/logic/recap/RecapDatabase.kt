@@ -31,7 +31,7 @@ class RecapDatabase(context: Context) :
 
     companion object {
         const val DATABASE_NAME = "gramophone_recap.db"
-        const val DATABASE_VERSION = 3
+        const val DATABASE_VERSION = 4
 
         const val TABLE_SESSIONS = "sessions"
         const val COLUMN_UUID = "uuid"
@@ -40,7 +40,6 @@ class RecapDatabase(context: Context) :
         const val COLUMN_TITLE = "title"
         const val COLUMN_ARTIST = "artist"
         const val COLUMN_ALBUM = "album"
-        const val COLUMN_GENRE = "genre"
         const val COLUMN_COMPOSER = "composer"
         const val COLUMN_STARTED_AT = "started_at"
         const val COLUMN_ENDED_AT = "ended_at"
@@ -69,7 +68,6 @@ class RecapDatabase(context: Context) :
                 $COLUMN_TITLE TEXT NOT NULL DEFAULT '',
                 $COLUMN_ARTIST TEXT NOT NULL DEFAULT '',
                 $COLUMN_ALBUM TEXT NOT NULL DEFAULT '',
-                $COLUMN_GENRE TEXT NOT NULL DEFAULT '',
                 $COLUMN_COMPOSER TEXT NOT NULL DEFAULT '',
                 $COLUMN_STARTED_AT INTEGER NOT NULL,
                 $COLUMN_ENDED_AT INTEGER NOT NULL,
@@ -131,6 +129,55 @@ class RecapDatabase(context: Context) :
         }
         if (oldVersion < 3) {
             createImportedTables(db)
+        }
+        if (oldVersion < 4) {
+            // The genre is no longer part of the recap; rebuild the table without it so the
+            // saved history stays intact but stops carrying the field.
+            db.execSQL("DROP TABLE IF EXISTS ${TABLE_SESSIONS}_new")
+            db.execSQL(
+                """
+                CREATE TABLE ${TABLE_SESSIONS}_new (
+                    $COLUMN_UUID TEXT PRIMARY KEY NOT NULL,
+                    $COLUMN_MEDIA_ID TEXT,
+                    $COLUMN_PATH TEXT,
+                    $COLUMN_TITLE TEXT NOT NULL DEFAULT '',
+                    $COLUMN_ARTIST TEXT NOT NULL DEFAULT '',
+                    $COLUMN_ALBUM TEXT NOT NULL DEFAULT '',
+                    $COLUMN_COMPOSER TEXT NOT NULL DEFAULT '',
+                    $COLUMN_STARTED_AT INTEGER NOT NULL,
+                    $COLUMN_ENDED_AT INTEGER NOT NULL,
+                    $COLUMN_MS_PLAYED INTEGER NOT NULL DEFAULT 0,
+                    $COLUMN_DURATION_MS INTEGER,
+                    $COLUMN_COMPLETED INTEGER NOT NULL DEFAULT 0
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                INSERT INTO ${TABLE_SESSIONS}_new (
+                    $COLUMN_UUID, $COLUMN_MEDIA_ID, $COLUMN_PATH, $COLUMN_TITLE, $COLUMN_ARTIST,
+                    $COLUMN_ALBUM, $COLUMN_COMPOSER, $COLUMN_STARTED_AT, $COLUMN_ENDED_AT,
+                    $COLUMN_MS_PLAYED, $COLUMN_DURATION_MS, $COLUMN_COMPLETED
+                )
+                SELECT
+                    $COLUMN_UUID, $COLUMN_MEDIA_ID, $COLUMN_PATH, $COLUMN_TITLE, $COLUMN_ARTIST,
+                    $COLUMN_ALBUM, $COLUMN_COMPOSER, $COLUMN_STARTED_AT, $COLUMN_ENDED_AT,
+                    $COLUMN_MS_PLAYED, $COLUMN_DURATION_MS, $COLUMN_COMPLETED
+                FROM $TABLE_SESSIONS
+                """.trimIndent()
+            )
+            db.execSQL("DROP TABLE $TABLE_SESSIONS")
+            db.execSQL("ALTER TABLE ${TABLE_SESSIONS}_new RENAME TO $TABLE_SESSIONS")
+            db.execSQL(
+                "CREATE INDEX idx_sessions_started_at ON $TABLE_SESSIONS ($COLUMN_STARTED_AT)"
+            )
+            db.execSQL(
+                "CREATE INDEX idx_sessions_media_id ON $TABLE_SESSIONS ($COLUMN_MEDIA_ID)"
+            )
+            db.execSQL(
+                "CREATE INDEX idx_sessions_path ON $TABLE_SESSIONS ($COLUMN_PATH)"
+            )
+            db.execSQL("DELETE FROM $TABLE_IMPORTED_STATS WHERE $COLUMN_IMPORTED_KIND = 'genre'")
         }
     }
 
