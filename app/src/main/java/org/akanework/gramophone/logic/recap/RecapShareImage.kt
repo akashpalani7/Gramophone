@@ -51,9 +51,8 @@ object RecapShareImage {
     const val PAGE_HERO = 0
     const val PAGE_SONGS = 1
     const val PAGE_ARTISTS = 2
-    const val PAGE_GENRES = 3
-    const val PAGE_COMPOSERS = 4
-    const val PAGE_COUNT = 5
+    const val PAGE_COMPOSERS = 3
+    const val PAGE_COUNT = 4
 
     private const val WIDTH = 1080
     private const val HEIGHT = 1920
@@ -106,8 +105,7 @@ object RecapShareImage {
         PAGE_HERO -> gradientColors(period)
         PAGE_SONGS -> intArrayOf(0xFF00B36B.toInt(), 0xFF00593F.toInt())
         PAGE_ARTISTS -> intArrayOf(0xFFF0563C.toInt(), 0xFF8E0E4B.toInt())
-        PAGE_COMPOSERS -> intArrayOf(0xFF3D5AFE.toInt(), 0xFF0D1B5E.toInt())
-        else -> intArrayOf(0xFF9B36E8.toInt(), 0xFF3F0A86.toInt())
+        else -> intArrayOf(0xFF3D5AFE.toInt(), 0xFF0D1B5E.toInt())
     }
 
     private fun render(
@@ -132,7 +130,6 @@ object RecapShareImage {
             PAGE_SONGS -> drawSongs(canvas, context, summary, bold, regular)
             PAGE_ARTISTS -> drawArtists(canvas, context, summary, bold, regular)
             PAGE_COMPOSERS -> drawComposers(canvas, context, summary, bold, regular)
-            else -> drawGenres(canvas, context, summary, bold, regular)
         }
 
         drawFooter(canvas, context, regular)
@@ -396,60 +393,6 @@ object RecapShareImage {
             )
             canvas.drawText(plays, WIDTH - PADDING - playsPaint.measureText(plays), y, playsPaint)
             y += 210f
-        }
-    }
-
-    private fun drawGenres(
-        canvas: Canvas,
-        context: Context,
-        summary: RecapSummary,
-        bold: Typeface,
-        regular: Typeface,
-    ) {
-        var y = 300f
-        canvas.drawText(
-            context.getString(R.string.recap_top_genres),
-            PADDING, y,
-            paint(58f, bold, 0xFFFFFFFF.toInt())
-        )
-        y += 110f
-        val cardWidth = WIDTH - PADDING * 2
-        for (genre in summary.topGenres.take(5)) {
-            val top = y
-            val bottom = y + 170f
-            canvas.drawRoundRect(
-                RectF(PADDING, top, PADDING + cardWidth, bottom),
-                28f, 28f,
-                Paint().apply { color = 0x22FFFFFF }
-            )
-            canvas.drawText(
-                genre.name.ifBlank { context.getString(R.string.recap_unknown_genre) },
-                PADDING + 32f, top + 62f,
-                paint(42f, bold, 0xFFFFFFFF.toInt())
-            )
-            val plays = context.getString(R.string.recap_plays, genre.plays)
-            val playsPaint = paint(26f, bold, 0xCCFFFFFF.toInt())
-            canvas.drawText(
-                plays,
-                PADDING + cardWidth - 32f - playsPaint.measureText(plays),
-                top + 62f,
-                playsPaint
-            )
-            val topSong = genre.topSong
-            if (topSong != null) {
-                drawEllipsized(
-                    canvas,
-                    context.getString(
-                        R.string.recap_notification_top_song,
-                        topSong.title.ifBlank { context.getString(R.string.recap_unknown_title) },
-                        topSong.artist.ifBlank { context.getString(R.string.recap_unknown_artist) }
-                    ),
-                    PADDING + 32f, top + 122f,
-                    paint(27f, regular, 0xB3FFFFFF.toInt()),
-                    cardWidth - 64f
-                )
-            }
-            y = bottom + 22f
         }
     }
 

@@ -97,7 +97,6 @@ import kotlinx.coroutines.withContext
 import org.akanework.gramophone.R
 import org.akanework.gramophone.logic.gramophoneApplication
 import org.akanework.gramophone.logic.recap.RecapArtistStat
-import org.akanework.gramophone.logic.recap.RecapGenreStat
 import org.akanework.gramophone.logic.recap.RecapPeriod
 import org.akanework.gramophone.logic.recap.RecapRepository
 import org.akanework.gramophone.logic.recap.RecapShareImage
@@ -114,8 +113,7 @@ import kotlin.math.abs
  * The listening recap.
  *
  * A full screen, swipeable recap with one page for the listening time, the top songs, the top
- * artists, the top music directors and the top genres. Sharing always shares the page that is
- * currently shown.
+ * artists and the top music directors. Sharing always shares the page that is currently shown.
  */
 class RecapActivity : BaseComposeActivity() {
 
@@ -293,8 +291,7 @@ private fun RecapScreen(initialPeriod: RecapPeriod, onBack: () -> Unit) {
                             RecapShareImage.PAGE_HERO -> HeroPage(period, current)
                             RecapShareImage.PAGE_SONGS -> SongsPage(current)
                             RecapShareImage.PAGE_ARTISTS -> ArtistsPage(current)
-                            RecapShareImage.PAGE_COMPOSERS -> ComposersPage(current)
-                            else -> GenresPage(current)
+                            else -> ComposersPage(current)
                         }
                     }
                 }
@@ -600,90 +597,6 @@ private fun ComposersPage(summary: RecapSummary) {
         }
         itemsIndexed(summary.topComposers, key = { _, item -> item.name }) { index, composer ->
             ArtistRow(index + 1, composer)
-        }
-    }
-}
-
-@Composable
-private fun GenresPage(summary: RecapSummary) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        item {
-            PageTitle(stringResource(R.string.recap_top_genres))
-        }
-        itemsIndexed(summary.topGenres, key = { _, item -> item.name }) { _, genre ->
-            GenreCard(genre)
-        }
-    }
-}
-
-@Composable
-private fun GenreCard(genre: RecapGenreStat) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color.White.copy(alpha = 0.13f))
-            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
-            .padding(16.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                genre.name.ifBlank { stringResource(R.string.recap_unknown_genre) },
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
-            Text(
-                stringResource(R.string.recap_plays, genre.plays),
-                style = MaterialTheme.typography.labelLarge,
-                color = Color.White.copy(alpha = 0.9f)
-            )
-        }
-        val topSong = genre.topSong
-        if (topSong != null) {
-            Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color.White.copy(alpha = 0.15f))
-                ) {
-                    if (topSong.artworkUri != null) {
-                        AsyncImage(
-                            model = topSong.artworkUri,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        topSong.title.ifBlank { stringResource(R.string.recap_unknown_title) },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White
-                    )
-                    Text(
-                        topSong.artist.ifBlank { stringResource(R.string.recap_unknown_artist) },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.72f)
-                    )
-                }
-            }
         }
     }
 }

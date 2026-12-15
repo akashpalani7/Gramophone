@@ -25,8 +25,10 @@ import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import androidx.media3.common.MediaItem
 import org.akanework.gramophone.R
+import org.akanework.gramophone.logic.GramophoneAlbumArtProvider
 import org.akanework.gramophone.logic.toMediaStoreId
 import java.io.Closeable
+import java.io.File
 
 /**
  * The metadata that should be shown for a song in the recap.
@@ -429,7 +431,20 @@ class RecapRepository(context: Context) : Closeable {
                     ?: session.genre.takeIf { it.isNotBlank() } ?: ""
                 val composer = resolved?.composer?.takeIf { it.isNotBlank() }
                     ?: session.composer.takeIf { it.isNotBlank() } ?: ""
-                val artworkUri = resolved?.artworkUri
+                val artworkUri = resolved?.artworkUri ?: run {
+                    // The library may not be loaded yet (for example right after a fresh
+                    // install); the stored session already knows the file, so its art can
+                    // still be resolved without the library.
+                    val mediaId = session.mediaId?.toMediaStoreId()
+                    val path = session.path
+                    if (mediaId != null && !path.isNullOrBlank()) {
+                        runCatching {
+                            GramophoneAlbumArtProvider.buildSongUri(mediaId, File(path))
+                        }.getOrNull()
+                    } else {
+                        null
+                    }
+                }
                 val key = session.mediaId ?: session.path ?: "$artist/$album/$title"
                 val isPlay = session.countsAsPlay()
                 totalMs += session.msPlayed
