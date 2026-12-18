@@ -1828,11 +1828,14 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
             } else {
                 val player = controller
                 val position = player?.currentPosition ?: 0L
-                // Resuming at the start of a song that already counted (for example after it
-                // ended, or after seeking back while paused) starts a new play.
-                recapRestartIfAtStart(position, player?.duration ?: 0L)
+                // Resuming exactly where playback paused is not a replay. If the position
+                // changed while paused (the song ended and was started again, or was seeked
+                // back), starting from the beginning counts as a new play.
+                if (position != recapLastPosition) {
+                    recapRestartIfAtStart(position, player?.duration ?: 0L)
+                }
                 recapWasPlaying = false
-                recapLastPosition = controller?.currentPosition ?: 0L
+                recapLastPosition = position
                 handler.removeCallbacks(recapProgressRunnable)
                 handler.postDelayed(recapProgressRunnable, RECAP_PROGRESS_INTERVAL_MS)
             }
