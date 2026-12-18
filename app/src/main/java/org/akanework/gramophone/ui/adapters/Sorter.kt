@@ -40,6 +40,11 @@ class Sorter<T>(
         abstract fun getCover(item: T): Uri?
 
         open fun getArtist(item: T): String? = throw UnsupportedOperationException()
+        /**
+         * The line shown under the title. When this returns null or blank, the artist (or the
+         * size) is used instead.
+         */
+        open fun getSubTitle(item: T): String? = null
         open fun getFile(item: T): File = throw UnsupportedOperationException()
         open fun getAlbumTitle(item: T): String? = throw UnsupportedOperationException()
         open fun getAlbumArtist(item: T): String? = throw UnsupportedOperationException()

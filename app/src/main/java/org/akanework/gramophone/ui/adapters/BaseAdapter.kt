@@ -475,6 +475,7 @@ abstract class BaseAdapter<T : Any>(
         return 0
     }
     private fun subTitleOf(item: T): String {
+        sorter.sortingHelper.getSubTitle(item)?.takeIf { it.isNotBlank() }?.let { return it }
         return if (sorter.sortingHelper.canGetArtist())
             sorter.sortingHelper.getArtist(item) ?: context.getString(R.string.unknown_artist)
         else if (sorter.sortingHelper.canGetSize()) {

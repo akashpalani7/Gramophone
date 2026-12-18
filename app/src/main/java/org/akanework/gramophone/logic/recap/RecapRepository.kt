@@ -93,15 +93,52 @@ data class RecapImported(
 )
 
 /**
- * Formats a number of hours as hours and minutes, e.g. "3 h 07 min". The unit names come from
- * the resources so that they can be translated.
+ * Formats a number of hours according to the format chosen in the recap settings.
+ * The unit names come from the resources so that they can be translated.
  */
 fun formatHours(context: Context, hours: Double): String {
-    val totalMinutes = (hours * 60).toInt()
-    val h = totalMinutes / 60
-    val m = totalMinutes % 60
-    return if (h > 0) context.getString(R.string.recap_duration_hours, h, m)
-    else context.getString(R.string.recap_duration_minutes, m)
+    val totalSeconds = (hours * 3600.0).toLong().coerceAtLeast(0L)
+    val days = totalSeconds / 86_400
+    val hoursPart = (totalSeconds % 86_400) / 3_600
+    val minutesPart = (totalSeconds % 3_600) / 60
+    val secondsPart = totalSeconds % 60
+    fun hoursMinutes(h: Long, m: Long): String =
+        if (h > 0) context.getString(R.string.recap_duration_hours, h, m)
+        else context.getString(R.string.recap_duration_minutes, m)
+
+    return when (RecapSettings.timeFormat(context)) {
+        RecapTimeFormat.MINUTES ->
+            context.getString(R.string.recap_duration_minutes, totalSeconds / 60)
+
+        RecapTimeFormat.HOURS_MINUTES ->
+            hoursMinutes(days * 24 + hoursPart, minutesPart)
+
+        RecapTimeFormat.DAYS_HOURS -> if (days > 0) {
+            context.getString(R.string.recap_duration_days_hours, days, hoursPart)
+        } else {
+            hoursMinutes(hoursPart, minutesPart)
+        }
+
+        RecapTimeFormat.DAYS_HOURS_MINUTES -> if (days > 0) {
+            context.getString(
+                R.string.recap_duration_days_hours_minutes, days, hoursPart, minutesPart
+            )
+        } else {
+            hoursMinutes(hoursPart, minutesPart)
+        }
+
+        RecapTimeFormat.FULL -> when {
+            days > 0 -> context.getString(
+                R.string.recap_duration_full, days, hoursPart, minutesPart, secondsPart
+            )
+            hoursPart > 0 -> context.getString(
+                R.string.recap_duration_full_hours, hoursPart, minutesPart, secondsPart
+            )
+            else -> context.getString(
+                R.string.recap_duration_full_minutes, minutesPart, secondsPart
+            )
+        }
+    }
 }
 
 /**

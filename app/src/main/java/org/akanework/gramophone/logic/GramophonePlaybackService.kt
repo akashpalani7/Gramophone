@@ -327,6 +327,8 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
             // A jump of more than a few seconds means the user seeked.
             if (delta in 0..RECAP_MAX_PROGRESS_STEP_MS) {
                 recapRecorder.onProgress(delta)
+            } else {
+                recapRecorder.onSeek()
             }
         }
         recapWasPlaying = isPlaying
@@ -1722,8 +1724,11 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
 
         // The recap counts one session per played song.
         if (::recapRecorder.isInitialized) {
-            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
-                // The song was played to its end.
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
+                reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
+            ) {
+                // The song was played to its end; REPEAT happens when the repeat mode
+                // restarts the song (or wraps around with repeat all).
                 recapRecorder.onCompleted()
             }
             recapRecorder.onMediaItemChanged(

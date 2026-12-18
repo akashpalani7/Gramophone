@@ -19,8 +19,10 @@ package org.akanework.gramophone.logic.recap
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.annotation.StringRes
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
+import org.akanework.gramophone.R
 import org.akanework.gramophone.logic.getBooleanStrict
 import org.akanework.gramophone.logic.getLongStrict
 
@@ -40,6 +42,9 @@ object RecapSettings {
 
     /** When the user turned the recap off. The data is deleted 7 days later. */
     const val KEY_DISABLED_AT = "recap_disabled_at"
+
+    /** How the total listening time is formatted in the recap. */
+    const val KEY_TIME_FORMAT = "recap_time_format"
 
     /** How long the data is kept after the recap was turned off. */
     const val GRACE_PERIOD_MS = 7L * 24 * 60 * 60 * 1000
@@ -107,9 +112,18 @@ object RecapSettings {
         }
     }
 
+    /**
+     * The chosen format of the listening time in the recap.
+     */
+    fun timeFormat(context: Context): RecapTimeFormat =
+        RecapTimeFormat.from(prefs(context).getString(KEY_TIME_FORMAT, null))
+
+    fun setTimeFormat(context: Context, format: RecapTimeFormat) {
+        prefs(context).edit { putString(KEY_TIME_FORMAT, format.value) }
+    }
+
     fun hasSeenPrompt(context: Context): Boolean =
         prefs(context).getBooleanStrict(KEY_PROMPT_SEEN, false)
-
     fun markPromptSeen(context: Context) {
         prefs(context).edit { putBoolean(KEY_PROMPT_SEEN, true) }
     }
@@ -143,6 +157,22 @@ object RecapSettings {
     fun deleteData(context: Context) {
         RecapRepository(context).use { it.deleteAll() }
         prefs(context).edit { putLong(KEY_DISABLED_AT, 0L) }
+    }
+}
+
+/**
+ * How the total listening time is shown in the recap, the notification and the share image.
+ */
+enum class RecapTimeFormat(val value: String, @StringRes val labelRes: Int) {
+    HOURS_MINUTES("hours_minutes", R.string.recap_time_format_hours_minutes),
+    MINUTES("minutes", R.string.recap_time_format_minutes),
+    DAYS_HOURS("days_hours", R.string.recap_time_format_days_hours),
+    DAYS_HOURS_MINUTES("days_hours_minutes", R.string.recap_time_format_days_hours_minutes),
+    FULL("full", R.string.recap_time_format_full);
+
+    companion object {
+        fun from(value: String?): RecapTimeFormat =
+            entries.firstOrNull { it.value == value } ?: HOURS_MINUTES
     }
 }
 

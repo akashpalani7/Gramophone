@@ -512,27 +512,53 @@ internal object Reader {
         // An artist page should list everything the person worked on, not only the songs where
         // the artist tag happens to be that exact string. Every song is therefore added to the
         // artist entries of the names in its artist tag, and to the entries of its album artist
-        // and composer when that name already has a page. This is what makes a music director's
-        // page show songs that were sung by somebody else, and what merges "A & B" credits.
-        if (artistMap != null && artistMap.isNotEmpty() && songs.isNotEmpty()) {
+        // and composer. Composers that have no entry yet get one, because the player shows the
+        // music director and opens that page.
+        if (artistMap != null && songs.isNotEmpty()) {
             val artistsByName = HashMap<String, Artist>(artistMap.size)
             for (artistItem in artistMap.values) {
                 for (name in splitArtistNames(artistItem.title)) {
                     artistsByName.putIfAbsent(normalizeArtistName(name), artistItem)
                 }
             }
+            val junkNames = setOf(
+                "variousartists", "verschillendeartiesten", "verschiedeneinterpreten",
+                "eriesittäjiä", "unknown", "unknownartist", "null", "none"
+            )
+            fun pageFor(name: String, create: Boolean): Artist? {
+                val key = normalizeArtistName(name)
+                if (key.isEmpty() || key in junkNames) return null
+                artistsByName[key]?.let { return it }
+                if (!create) return null
+                val newArtist = Artist(
+                    "nonMediaStoreComposer:$key".hashCode().toLong(),
+                    name,
+                    mutableListOf(),
+                    mutableListOf(),
+                )
+                val clash = artistMap[newArtist.id]
+                if (clash != null) {
+                    artistsByName[key] = clash
+                    return clash
+                }
+                artistMap[newArtist.id] = newArtist
+                artistsByName[key] = newArtist
+                return newArtist
+            }
+            fun addSong(artistItem: Artist, song: MediaItem) {
+                val list = artistItem.songList as MutableList<MediaItem>
+                if (list.none { it.mediaId == song.mediaId }) {
+                    list.add(song)
+                }
+            }
             for (song in songs) {
                 val metadata = song.mediaMetadata
-                val names = ArrayList<String>(6)
-                splitArtistNames(metadata.artist?.toString()).forEach { names.add(it) }
-                splitArtistNames(metadata.albumArtist?.toString()).forEach { names.add(it) }
-                splitArtistNames(metadata.composer?.toString()).forEach { names.add(it) }
-                for (name in names) {
-                    val target = artistsByName[normalizeArtistName(name)] ?: continue
-                    val list = target.songList as MutableList<MediaItem>
-                    if (list.none { it.mediaId == song.mediaId }) {
-                        list.add(song)
-                    }
+                for (name in splitArtistNames(metadata.artist?.toString()) +
+                    splitArtistNames(metadata.albumArtist?.toString())) {
+                    pageFor(name, create = false)?.let { addSong(it, song) }
+                }
+                for (name in splitArtistNames(metadata.composer?.toString())) {
+                    pageFor(name, create = true)?.let { addSong(it, song) }
                 }
             }
         }

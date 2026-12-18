@@ -39,6 +39,13 @@
             app:iconSpaceReserved="false" />
 
         <Preference
+            android:key="recap_time_format"
+            android:layout="@layout/preference_basic"
+            android:summary="@string/recap_time_format_hours_minutes"
+            android:title="@string/recap_time_format"
+            app:iconSpaceReserved="false" />
+
+        <Preference
             android:key="recap_hide_mode"
             android:layout="@layout/preference_basic"
             android:summary="@string/recap_hide_mode_summary"

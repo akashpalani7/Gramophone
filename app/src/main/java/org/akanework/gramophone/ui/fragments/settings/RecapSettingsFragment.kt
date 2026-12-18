@@ -34,6 +34,7 @@ import org.akanework.gramophone.logic.recap.RecapBackup
 import org.akanework.gramophone.logic.recap.RecapPrivacy
 import org.akanework.gramophone.logic.recap.RecapRepository
 import org.akanework.gramophone.logic.recap.RecapSettings
+import org.akanework.gramophone.logic.recap.RecapTimeFormat
 import org.akanework.gramophone.ui.fragments.BasePreferenceFragment
 import org.akanework.gramophone.ui.fragments.BaseSettingsActivity
 import org.akanework.gramophone.ui.fragments.recap.RecapActivity
@@ -103,12 +104,31 @@ class RecapSettingsFragment : BasePreferenceFragment() {
         }
         findPreference<androidx.preference.SwitchPreferenceCompat>("recap_notifications")
             ?.isEnabled = RecapSettings.isEnabled(context)
+        findPreference<Preference>("recap_time_format")?.summary =
+            getString(RecapSettings.timeFormat(context).labelRes)
     }
 
     override fun onPreferenceTreeClick(preference: Preference): Boolean {
         when (preference.key) {
             "recap_open" -> {
                 startActivity(Intent(requireContext(), RecapActivity::class.java))
+                return true
+            }
+
+            "recap_time_format" -> {
+                val context = requireContext()
+                val formats = RecapTimeFormat.entries
+                val labels = formats.map { getString(it.labelRes) }.toTypedArray()
+                val current = formats.indexOf(RecapSettings.timeFormat(context))
+                MaterialAlertDialogBuilder(context)
+                    .setTitle(R.string.recap_time_format)
+                    .setSingleChoiceItems(labels, current) { dialog, which ->
+                        RecapSettings.setTimeFormat(context, formats[which])
+                        updateSummaries()
+                        dialog.dismiss()
+                    }
+                    .setNegativeButton(android.R.string.cancel) { _, _ -> }
+                    .show()
                 return true
             }
 

@@ -407,6 +407,14 @@ class SongAdapter(
             return item.mediaMetadata.artist?.toString()
         }
 
+        /**
+         * The music director is shown under the song title; the singer is only the fallback
+         * when the composer tag is empty.
+         */
+        override fun getSubTitle(item: MediaItem): String? {
+            return item.mediaMetadata.composer?.toString()?.takeIf { it.isNotBlank() }
+        }
+
         override fun getAlbumTitle(item: MediaItem): String {
             return item.mediaMetadata.albumTitle?.toString() ?: ""
         }

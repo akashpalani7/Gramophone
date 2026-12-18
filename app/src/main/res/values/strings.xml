@@ -513,6 +513,28 @@
     <string name="recap_unknown_title">Unknown title</string>
     <!-- Recap: total listening time with hours and minutes. %1$d is hours, %2$02d minutes -->
     <string name="recap_duration_hours">%1$d h %2$02d min</string>
+    <!-- Recap: total listening time in days and hours. %1$d is days, %2$d is hours -->
+    <string name="recap_duration_days_hours">%1$d d %2$d h</string>
+    <!-- Recap: total listening time in days, hours and minutes. %1$d days, %2$d hours, %3$02d minutes -->
+    <string name="recap_duration_days_hours_minutes">%1$d d %2$d h %3$02d min</string>
+    <!-- Recap: total listening time with days, hours, minutes and seconds -->
+    <string name="recap_duration_full">%1$d d %2$d h %3$02d min %4$02d s</string>
+    <!-- Recap: total listening time with hours, minutes and seconds -->
+    <string name="recap_duration_full_hours">%1$d h %2$02d min %3$02d s</string>
+    <!-- Recap: total listening time with minutes and seconds -->
+    <string name="recap_duration_full_minutes">%1$d min %2$02d s</string>
+    <!-- Recap: time format setting. Title -->
+    <string name="recap_time_format">Time format</string>
+    <!-- Recap: time format option, shows hours and minutes -->
+    <string name="recap_time_format_hours_minutes">Hours and minutes</string>
+    <!-- Recap: time format option, shows the total number of minutes -->
+    <string name="recap_time_format_minutes">Total minutes</string>
+    <!-- Recap: time format option, shows days and hours -->
+    <string name="recap_time_format_days_hours">Days and hours</string>
+    <!-- Recap: time format option, shows days, hours and minutes -->
+    <string name="recap_time_format_days_hours_minutes">Days, hours and minutes</string>
+    <!-- Recap: time format option, shows days, hours, minutes and seconds -->
+    <string name="recap_time_format_full">Everything (days, hours, minutes, seconds)</string>
     <!-- Recap: total listening time with minutes only. %1$d is minutes -->
     <string name="recap_duration_minutes">%1$d min</string>
     <!-- Ex: "Sleep timer will pause music at 10:00 PM", shown to user in dialog and as tooltip -->

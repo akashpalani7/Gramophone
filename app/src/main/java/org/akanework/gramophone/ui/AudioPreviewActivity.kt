@@ -557,7 +557,9 @@ class AudioPreviewActivity : BaseActivity(), View.OnClickListener {
     private fun updateMediaMetadata(player: Player, onlyDuration: Boolean = false) {
         if (!onlyDuration) {
             audioTitle.text = player.mediaMetadata.title ?: getString(R.string.unknown_title)
-            artistTextView.text = player.mediaMetadata.artist ?: getString(R.string.unknown_artist)
+            artistTextView.text = player.mediaMetadata.composer?.toString()
+                ?.takeIf { it.isNotBlank() }
+                ?: player.mediaMetadata.artist ?: getString(R.string.unknown_artist)
             albumArt.load(player.mediaMetadata.artworkData) {
                 placeholderScaleToFit(R.drawable.ic_default_cover)
                 error(R.drawable.ic_default_cover)
