@@ -56,13 +56,6 @@ class RecapRecorder(private val context: Context) {
     private var completed: Boolean = false
 
     /**
-     * Whether the user seeked while the current song was playing. A seeked song only counts as
-     * played to the end when enough time was actually listened to, so seeking to the last few
-     * seconds cannot fake a play.
-     */
-    private var seeked: Boolean = false
-
-    /**
      * Whether the recorder currently holds a session. Used to avoid writing empty sessions.
      */
     val hasSession: Boolean
@@ -92,7 +85,6 @@ class RecapRecorder(private val context: Context) {
         startedAt = System.currentTimeMillis()
         msPlayed = 0L
         completed = false
-        seeked = false
     }
 
     /**
@@ -115,20 +107,7 @@ class RecapRecorder(private val context: Context) {
      */
     fun onCompleted() {
         if (currentUuid == null) return
-        // Seeking to the last few seconds and letting the song end must not count as a play.
-        // Without a seek the end is trusted regardless of how long the song is, which keeps
-        // short songs and repeated songs counting normally.
-        if (!seeked || msPlayed >= RecapSession.MIN_PLAY_MS) {
-            completed = true
-        }
-    }
-
-    /**
-     * Called when the playback position jumped because the user seeked.
-     */
-    fun onSeek() {
-        if (currentUuid == null) return
-        seeked = true
+        completed = true
     }
 
     /**
@@ -146,7 +125,6 @@ class RecapRecorder(private val context: Context) {
         startedAt = 0L
         msPlayed = 0L
         completed = false
-        seeked = false
     }
 
     /**

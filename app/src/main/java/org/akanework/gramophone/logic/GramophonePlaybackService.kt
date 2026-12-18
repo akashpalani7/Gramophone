@@ -324,11 +324,10 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
         val position = player.currentPosition
         if (recapWasPlaying && isPlaying) {
             val delta = position - recapLastPosition
-            // A jump of more than a few seconds means the user seeked.
+            // A jump of more than a few seconds means the user seeked, so it is not listening
+            // time. The listened time already accumulated stays in the session.
             if (delta in 0..RECAP_MAX_PROGRESS_STEP_MS) {
                 recapRecorder.onProgress(delta)
-            } else {
-                recapRecorder.onSeek()
             }
         }
         recapWasPlaying = isPlaying

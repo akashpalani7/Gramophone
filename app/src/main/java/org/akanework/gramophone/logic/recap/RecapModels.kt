@@ -42,17 +42,18 @@ data class RecapSession(
     val composer: String = "",
 ) {
     /**
-     * A session counts as a play when it was played to the end, or when at least 30 seconds
-     * were listened to and at least half of the song was played. A song that was played to its
-     * end only carries [completed] when the end was reached without skipping to it (see the
-     * recorder), so seeking to the last seconds does not count.
+     * A session counts as a play once min(30 seconds, half of the song) was actually listened
+     * to, no matter how the song was started, seeked or ended. Seeking does not add listening
+     * time, so the threshold can only be reached by really hearing the song.
      */
     fun countsAsPlay(): Boolean {
-        if (completed) return true
-        if (msPlayed < MIN_PLAY_MS) return false
-        val duration = durationMs ?: return false
-        if (duration <= 0) return false
-        return msPlayed >= duration / 2
+        val duration = durationMs
+        val requiredMs = if (duration != null && duration > 0) {
+            minOf(MIN_PLAY_MS, maxOf(duration / 2, 1_000L))
+        } else {
+            MIN_PLAY_MS
+        }
+        return msPlayed >= requiredMs
     }
 
     companion object {
