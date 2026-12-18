@@ -328,10 +328,30 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
             // time. The listened time already accumulated stays in the session.
             if (delta in 0..RECAP_MAX_PROGRESS_STEP_MS) {
                 recapRecorder.onProgress(delta)
+            } else {
+                recapRestartIfAtStart(position, player.duration)
             }
         }
         recapWasPlaying = isPlaying
         recapLastPosition = position
+    }
+
+    /**
+     * Seeking back to (or near) the start of a song that already counted as a play starts a
+     * new play, so listening to it again for the threshold counts it again. "Near the start"
+     * is the first 15% of the song, or the first 5 seconds when the duration is unknown.
+     */
+    private fun recapRestartIfAtStart(position: Long, duration: Long) {
+        if (!::recapRecorder.isInitialized) return
+        if (!recapRecorder.currentPlayCounts()) return
+        val nearStart = if (duration > 0L) {
+            position * 100 <= duration * 15
+        } else {
+            position <= 5_000L
+        }
+        if (nearStart) {
+            recapRecorder.splitForReplay()
+        }
     }
 
     private fun getRepeatCommand() =
@@ -1806,6 +1826,11 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
                 updateRecapProgress()
                 recapRecorder.checkpoint()
             } else {
+                val player = controller
+                val position = player?.currentPosition ?: 0L
+                // Resuming at the start of a song that already counted (for example after it
+                // ended, or after seeking back while paused) starts a new play.
+                recapRestartIfAtStart(position, player?.duration ?: 0L)
                 recapWasPlaying = false
                 recapLastPosition = controller?.currentPosition ?: 0L
                 handler.removeCallbacks(recapProgressRunnable)

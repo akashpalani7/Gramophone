@@ -111,6 +111,48 @@ class RecapRecorder(private val context: Context) {
     }
 
     /**
+     * Whether the current session has already listened to enough of the song to count as a
+     * play.
+     */
+    fun currentPlayCounts(): Boolean {
+        if (currentUuid == null) return false
+        return msPlayed >= RecapSession.requiredPlayMs(currentDurationMs)
+    }
+
+    /**
+     * Ends the current play and immediately starts a new session for the same song, so that
+     * hearing it again from the beginning can count as another play.
+     */
+    fun splitForReplay() {
+        if (currentUuid == null) return
+        if (!canRecord()) {
+            discard()
+            return
+        }
+        // finish() clears the fields, so keep the song's metadata to start the new session.
+        val mediaId = currentMediaId
+        val path = currentPath
+        val title = currentTitle
+        val artist = currentArtist
+        val album = currentAlbum
+        val composer = currentComposer
+        val duration = currentDurationMs
+        finish()
+        if (!canRecord()) return
+        currentUuid = java.util.UUID.randomUUID().toString()
+        currentMediaId = mediaId
+        currentPath = path
+        currentTitle = title
+        currentArtist = artist
+        currentAlbum = album
+        currentComposer = composer
+        currentDurationMs = duration
+        startedAt = System.currentTimeMillis()
+        msPlayed = 0L
+        completed = false
+    }
+
+    /**
      * Throws the current session away without writing it.
      */
     fun discard() {
@@ -193,9 +235,10 @@ class RecapRecorder(private val context: Context) {
 
     companion object {
         /**
-         * Sessions shorter than this are not stored. It is a bit below the threshold that
-         * makes a play count, so that the total listening time stays accurate.
+         * Sessions shorter than this are not stored. It is low enough that even a short song
+         * can reach its play threshold (half of a song shorter than 10 seconds is under 5
+         * seconds), while still not storing taps that did not play anything.
          */
-        const val RECAP_MIN_SESSION_MS = 5_000L
+        const val RECAP_MIN_SESSION_MS = 1_000L
     }
 }

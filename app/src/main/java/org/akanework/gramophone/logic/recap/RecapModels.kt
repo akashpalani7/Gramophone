@@ -46,18 +46,20 @@ data class RecapSession(
      * to, no matter how the song was started, seeked or ended. Seeking does not add listening
      * time, so the threshold can only be reached by really hearing the song.
      */
-    fun countsAsPlay(): Boolean {
-        val duration = durationMs
-        val requiredMs = if (duration != null && duration > 0) {
-            minOf(MIN_PLAY_MS, maxOf(duration / 2, 1_000L))
-        } else {
-            MIN_PLAY_MS
-        }
-        return msPlayed >= requiredMs
-    }
+    fun countsAsPlay(): Boolean = msPlayed >= requiredPlayMs(durationMs)
 
     companion object {
         const val MIN_PLAY_MS = 30_000L
+
+        /**
+         * How much has to be listened to for a play: 30 seconds, or half of a shorter song.
+         */
+        fun requiredPlayMs(durationMs: Long?): Long =
+            if (durationMs != null && durationMs > 0) {
+                minOf(MIN_PLAY_MS, maxOf(durationMs / 2, 1_000L))
+            } else {
+                MIN_PLAY_MS
+            }
     }
 }
 
