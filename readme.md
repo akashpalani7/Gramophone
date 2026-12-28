@@ -31,6 +31,45 @@ A sane music player built with media3 and the Material Design library that is fo
 - Full support for ReplayGain 2.0
 - Support for system/third-party Equalizer apps
 
+## Personal fork additions
+
+This repository is a personal fork of [Gramophone](https://github.com/FoedusProgramme/Gramophone);
+the `beta` branch contains all of the following on top of upstream.
+
+### Listening recap
+- A swipeable recap with four pages: listening time, top songs, top artists and top music
+  directors, for the current month, quarter, year or all time.
+- Every page can be shared as a 1080×1920 image.
+- The history stays on the device. A private "hide mode" pauses recording, and turning the
+  recap off deletes the history after a seven day grace period.
+- A play is counted once `min(30 s, half of the song)` was actually listened to, no matter
+  how the song was skipped, seeked or ended (seeking adds no listening time). Repeat-one and
+  repeat-all loops count too.
+- Once a play has counted, seeking back to the start of the track (the first 15 %) and
+  listening to the threshold again counts as another play.
+- The time format shown in the recap (and its notification and share image) can be changed
+  in the recap settings: hours and minutes, total minutes, days and hours, days/hours/minutes,
+  or everything down to seconds.
+- The backup is a compact leaderboard (totals plus the top 20 songs, artists and music
+  directors) instead of every session. Full session backups from older versions still import
+  and merge with the current history.
+
+### Music directors
+- The composer tag is used as the music director and is shown as the primary credit: in the
+  mini player, the full player, the pre-player screen, and under song titles in lists.
+- Tapping the music director opens a page listing every song they composed, including songs
+  sung by others and directors who never appear in an artist tag.
+- The metadata editor labels the fields as *Singers* and *Music director*.
+
+### Other changes
+- A metadata editor that writes tags without re-encoding the audio, plus a metadata health
+  check for missing or inconsistent fields.
+- Artist entries merge spelling variants and split multi-artist credits (`A, B`, `A feat. B`),
+  and artists can be grouped with their composer and album artist credits.
+- Queue durability and memory leak fixes (transitions, volume callbacks, pause-manager race).
+- A debug-only batch metadata fix tool. It is compiled only into debug builds and is not part
+  of release builds.
+
 ## Screenshots
 | ![Screenshot 1](https://raw.githubusercontent.com/FoedusProgramme/Gramophone/beta/fastlane/metadata/android/en-US/images/phoneScreenshots/screenshot_1.jpg) | ![Screenshot 2](https://raw.githubusercontent.com/FoedusProgramme/Gramophone/beta/fastlane/metadata/android/en-US/images/phoneScreenshots/screenshot_2.jpg) | ![Screenshot 3](https://raw.githubusercontent.com/FoedusProgramme/Gramophone/beta/fastlane/metadata/android/en-US/images/phoneScreenshots/screenshot_3.jpg) |
 |------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
